@@ -1,6 +1,7 @@
 # Turning on the Raspberry Pi's serial console
 
-From Raspberry Pi's own documentation, read on 25 Dec 2026
+For the 3B+, 4, 5, Zero W and Zero 2 W. From Raspberry Pi's own documentation,
+read on 25 Dec 2026
 ([UARTs](https://www.raspberrypi.com/documentation/computers/configuration.html),
 [config.txt](https://www.raspberrypi.com/documentation/computers/config_txt.html),
 [bootloader](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration)).
@@ -9,53 +10,57 @@ Not yet tried with this adapter.
 The files are in `/boot/firmware/` on current Raspberry Pi OS. Everything runs
 at 115200 baud, 8N1, which is what the adapter expects.
 
-## Every model: the kernel's log and a login prompt
+## All five: `cmdline.txt`
 
-In `config.txt`:
-
-```
-enable_uart=1
-```
-
-In `cmdline.txt`, which is a single line, have `console=serial0,115200` and take
-out `quiet`. `quiet` is what hides the kernel's boot messages:
+It is a single line. Have `console=serial0,115200` in it and take out `quiet`,
+which hides the kernel's boot messages:
 
 ```
 console=serial0,115200 console=tty1 root=... rootwait
 ```
 
-`sudo raspi-config` does the same under *Interface Options*, *Serial Port*: yes
-to the login shell. It doesn't take out `quiet`.
+`serial0` is the right UART on every model. It also gets you a login prompt.
 
-## What differs between models
+## 3B+, 4, Zero W and Zero 2 W
 
-| Model | UART on pins 8 and 10 | What to know |
-|---|---|---|
-| 1, 2, Zero | PL011 | on by default |
-| Zero W, Zero 2 W, 3, 4 | mini UART | off until `enable_uart=1`, which also fixes the core clock so the speed stays right |
-| 5, 500 | PL011, but the console goes to the 3-pin debug connector first | with `enable_uart=1` and **nothing plugged into the debug connector**, it comes out on pins 8 and 10 |
-
-The mini UART can't detect a serial break, so a
-[SysRq key](#sysrq-over-the-console) doesn't work there. To put the full UART on
-the header instead, add one of these to `config.txt`:
+In `config.txt`:
 
 ```
-dtoverlay=miniuart-bt    # Bluetooth moves to the mini UART
-dtoverlay=disable-bt     # or: no Bluetooth
+enable_uart=1
+uart_2ndstage=1
+dtoverlay=disable-bt
 ```
 
-## Before the kernel: the bootloader's log
+| Line | Does |
+|---|---|
+| `enable_uart=1` | turns on the UART on pins 8 and 10. Without it there is no console on these models |
+| `uart_2ndstage=1` | optional: also logs `start.elf`, before the kernel |
+| `dtoverlay=disable-bt` | optional: puts the full PL011 UART on the header in place of the mini UART, and turns Bluetooth off. `miniuart-bt` instead keeps Bluetooth, on the mini UART |
 
-| Model | Setting | Where |
-|---|---|---|
-| 4, 5 | `BOOT_UART=1` | the bootloader's own settings: `sudo rpi-eeprom-config --edit` |
-| all | `uart_2ndstage=1` | `config.txt`: logs `start.elf` too |
-| 5 | `enable_rp1_uart=1` | `config.txt`: later firmware messages come out on pins 8 and 10 |
-| before 4 | set `BOOT_UART=1` inside `bootcode.bin` | `sed -i -e "s/BOOT_UART=0/BOOT_UART=1/" bootcode.bin` on the boot partition |
+Take the last one if you want [SysRq](#sysrq-over-the-console) or
+[flow control](flow-control.md): the mini UART can do neither.
 
-On a **Pi 5** the very first bootloader output goes to the debug connector, not
-to the 40-pin header. To capture that as well, wire the adapter to the debug
-connector's ground, TX and RX instead.
+The bootloader before that has a log of its own:
+
+| Model | How |
+|---|---|
+| 4 | `sudo rpi-eeprom-config --edit`, set `BOOT_UART=1` |
+| 3B+, Zero W, Zero 2 W | `sed -i -e "s/BOOT_UART=0/BOOT_UART=1/" bootcode.bin` on the boot partition |
+
+## Raspberry Pi 5
+
+The adapter is on the [UART connector](wiring.md#raspberry-pi-5), which is the
+Pi 5's first serial port and `serial0`. Nothing is needed in `config.txt`.
+
+* **Bootloader log:** `sudo rpi-eeprom-config --edit`, set `BOOT_UART=1`. It comes
+  out on this connector.
+* **Leave out `enable_uart=1`.** With it, the Pi 5 moves the kernel's log to pins 8
+  and 10 when it finds nothing plugged into the UART connector. Raspberry Pi
+  doesn't say how it tells, and the adapter is still starting at that moment.
+* **Leave out `enable_rp1_uart=1`**, which sends the later firmware messages to
+  pins 8 and 10.
+* It is a full PL011, so SysRq works. Flow control doesn't: the connector has no
+  pins for it.
 
 ## If the kernel stops before its console starts
 
@@ -63,12 +68,12 @@ connector's ground, TX and RX instead.
 `cmdline.txt`, and take it out again afterwards. Raspberry Pi warns that **the
 wrong one can stop the Pi from booting**.
 
-| Model | Mini UART | PL011 |
+| Model | As it comes (mini UART) | With `disable-bt` or `miniuart-bt` (PL011) |
 |---|---|---|
-| 1, Zero, Zero W | `earlycon=uart8250,mmio32,0x20215040` | `earlycon=pl011,mmio32,0x20201000` |
-| 2, 3, Zero 2 W | `earlycon=uart8250,mmio32,0x3f215040` | `earlycon=pl011,mmio32,0x3f201000` |
+| Zero W | `earlycon=uart8250,mmio32,0x20215040` | `earlycon=pl011,mmio32,0x20201000` |
+| 3B+, Zero 2 W | `earlycon=uart8250,mmio32,0x3f215040` | `earlycon=pl011,mmio32,0x3f201000` |
 | 4 | `earlycon=uart8250,mmio32,0xfe215040` | `earlycon=pl011,mmio32,0xfe201000` |
-| 5, debug connector only | | `earlycon=pl011,0x107d001000,115200n8` |
+| 5 | `earlycon=pl011,0x107d001000,115200n8` | |
 
 ## SysRq over the console
 

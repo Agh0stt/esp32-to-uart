@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1715" width="1500" height="1715" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="SuperMini on its own USB supply (recommended): black wire, Pi pin 6 (ground)  —  G; blue wire, Pi pin 8 (TXD)  →  GPIO3 (RX); yellow wire, Pi pin 10 (RXD)  ←  GPIO4 (TX)"><title>SuperMini on its own USB supply (recommended)</title><rect width="1500" height="1715" fill="#fff"/>
-<text x="60.0" y="66.0" font-size="42" font-weight="700" fill="#1a1a2e" text-anchor="start">SuperMini on its own USB supply (recommended)</text>
-<text x="60.0" y="106.0" font-size="25" font-weight="400" fill="#5a606a" text-anchor="start">Three wires. The adapter stays on while the Pi restarts, so it sees the boot from the first byte.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1715" width="1500" height="1715" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="Alternative: SuperMini on its own USB supply: black wire, Pi pin 6 (ground)  —  G; yellow wire, Pi pin 8 (TXD)  →  GPIO3 (RX); orange wire, Pi pin 10 (RXD)  ←  GPIO4 (TX)"><title>Alternative: SuperMini on its own USB supply</title><rect width="1500" height="1715" fill="#fff"/>
+<text x="60.0" y="66.0" font-size="42" font-weight="700" fill="#1a1a2e" text-anchor="start">Alternative: SuperMini on its own USB supply</text>
+<text x="60.0" y="106.0" font-size="25" font-weight="400" fill="#5a606a" text-anchor="start">Three wires. The adapter is already running when the Pi gets power, so it sees the boot from the first byte.</text>
 <rect x="1040.0" y="150.0" width="292.8" height="234.0" rx="8.0" fill="#1f2430" stroke="#0b0d12" stroke-width="2.5"/>
 <rect x="1256.1" y="208.5" width="96.2" height="117.0" rx="10.0" fill="#b9bdc5" stroke="#0b0d12" stroke-width="1.5"/>
 <text x="1304.2" y="273.5" font-size="18" font-weight="600" fill="#1a1a2e" text-anchor="middle">USB-C</text>
@@ -8,7 +8,7 @@
 <text x="1166.1" y="262.9" font-size="17" font-weight="600" fill="#fff" text-anchor="middle">ESP32</text>
 <text x="1166.1" y="283.3" font-size="17" font-weight="600" fill="#fff" text-anchor="middle">C3</text>
 <rect x="1046.5" y="221.5" width="33.8" height="91.0" rx="2.0" fill="none" stroke="#9aa0a6" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text transform="translate(1068.6 267.0) rotate(-90)" font-size="15" fill="#9aa0a6" text-anchor="middle">antenna</text>
+<text transform="translate(1068.1 267.0) rotate(-90)" font-size="15" fill="#9aa0a6" text-anchor="middle">antenna</text>
 <circle cx="1079.0" cy="366.1" r="11.5" fill="#9aa0a6" stroke="#0b0d12" stroke-width="1.5"/>
 <circle cx="1079.0" cy="366.1" r="5.5" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
 <text x="1079.0" y="347.1" font-size="19" font-weight="700" fill="#9aa0a6" text-anchor="middle">0</text>
@@ -132,17 +132,17 @@
 <circle cx="886.2" cy="665.0" r="9.0" fill="#9aa0a6" stroke="#0b0d12" stroke-width="1.2"/>
 <text x="258.8" y="738.5" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">1</text>
 <text x="886.2" y="738.5" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">39</text>
-<text x="572.5" y="1149.5" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">Raspberry Pi, seen from above</text>
-<text x="572.5" y="1189.8" font-size="22" font-weight="400" fill="#fff" text-anchor="middle">Odd pins are the inner row, even pins the outer row</text>
+<text x="572.5" y="1149.5" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">Raspberry Pi 4</text>
+<text x="572.5" y="1184.6" font-size="22" font-weight="400" fill="#fff" text-anchor="middle">seen from above</text>
 <path d="M1277.1 366.1 L1277.1 450.0 L324.9 450.0 L324.9 665.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1277.1 366.1 L1277.1 450.0 L324.9 450.0 L324.9 665.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1277.1 366.1 L1277.1 450.0 L324.9 450.0 L324.9 665.0" fill="none" stroke="#26262e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1178.1 366.1 L1178.1 506.0 L357.9 506.0 L357.9 665.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1178.1 366.1 L1178.1 506.0 L357.9 506.0 L357.9 665.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1178.1 366.1 L1178.1 506.0 L357.9 506.0 L357.9 665.0" fill="none" stroke="#2464c8" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1178.1 366.1 L1178.1 506.0 L357.9 506.0 L357.9 665.0" fill="none" stroke="#f2d21e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1211.1 366.1 L1211.1 562.0 L390.9 562.0 L390.9 665.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1211.1 366.1 L1211.1 562.0 L390.9 562.0 L390.9 665.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1211.1 366.1 L1211.1 562.0 L390.9 562.0 L390.9 665.0" fill="none" stroke="#f2d21e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1211.1 366.1 L1211.1 562.0 L390.9 562.0 L390.9 665.0" fill="none" stroke="#f28c1e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="440.0" y="430.0" width="520.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
 <rect x="441.5" y="431.5" width="88.0" height="37.0" rx="6.0" fill="#26262e" stroke="none" stroke-width="0.0"/>
 <text x="485.0" y="457.5" font-size="21" font-weight="700" fill="#fff" text-anchor="middle">black</text>
@@ -151,29 +151,29 @@
 <circle cx="324.9" cy="665.0" r="15.5" fill="#26262e" stroke="#1a1a2e" stroke-width="2.2"/>
 <text x="324.9" y="671.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">6</text>
 <rect x="440.0" y="486.0" width="520.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="441.5" y="487.5" width="88.0" height="37.0" rx="6.0" fill="#2464c8" stroke="none" stroke-width="0.0"/>
-<text x="485.0" y="513.5" font-size="21" font-weight="700" fill="#fff" text-anchor="middle">blue</text>
+<rect x="441.5" y="487.5" width="88.0" height="37.0" rx="6.0" fill="#f2d21e" stroke="none" stroke-width="0.0"/>
+<text x="485.0" y="513.5" font-size="21" font-weight="700" fill="#111" text-anchor="middle">yellow</text>
 <text x="544.0" y="514.0" font-size="23" font-weight="600" fill="#1a1a2e" text-anchor="start">Pi pin 8 (TXD)  →  GPIO3 (RX)</text>
 <rect x="982.0" y="492.0" width="68.0" height="28.0" rx="4.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.5"/>
 <text x="1016.0" y="513.0" font-size="20" font-weight="700" fill="#1a1a2e" text-anchor="middle">1 kΩ</text>
-<circle cx="1178.1" cy="366.1" r="12.5" fill="#2464c8" stroke="#1a1a2e" stroke-width="2.2"/>
-<circle cx="357.9" cy="665.0" r="15.5" fill="#2464c8" stroke="#1a1a2e" stroke-width="2.2"/>
-<text x="357.9" y="671.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<circle cx="1178.1" cy="366.1" r="12.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="357.9" cy="665.0" r="15.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
+<text x="357.9" y="671.5" font-size="18" font-weight="700" fill="#111" text-anchor="middle">8</text>
 <rect x="440.0" y="542.0" width="520.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="441.5" y="543.5" width="88.0" height="37.0" rx="6.0" fill="#f2d21e" stroke="none" stroke-width="0.0"/>
-<text x="485.0" y="569.5" font-size="21" font-weight="700" fill="#111" text-anchor="middle">yellow</text>
+<rect x="441.5" y="543.5" width="88.0" height="37.0" rx="6.0" fill="#f28c1e" stroke="none" stroke-width="0.0"/>
+<text x="485.0" y="569.5" font-size="21" font-weight="700" fill="#111" text-anchor="middle">orange</text>
 <text x="544.0" y="570.0" font-size="23" font-weight="600" fill="#1a1a2e" text-anchor="start">Pi pin 10 (RXD)  ←  GPIO4 (TX)</text>
 <rect x="982.0" y="548.0" width="68.0" height="28.0" rx="4.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.5"/>
 <text x="1016.0" y="569.0" font-size="20" font-weight="700" fill="#1a1a2e" text-anchor="middle">1 kΩ</text>
-<circle cx="1211.1" cy="366.1" r="12.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
-<circle cx="390.9" cy="665.0" r="15.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="1211.1" cy="366.1" r="12.5" fill="#f28c1e" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="390.9" cy="665.0" r="15.5" fill="#f28c1e" stroke="#1a1a2e" stroke-width="2.2"/>
 <text x="390.9" y="671.5" font-size="18" font-weight="700" fill="#111" text-anchor="middle">10</text>
 <rect x="60.0" y="1414.0" width="1380.0" height="237.0" rx="10.0" fill="#f6f6f4" stroke="#c9c9c4" stroke-width="2.0"/>
 <text x="84.0" y="1456.0" font-size="26" font-weight="700" fill="#1a1a2e" text-anchor="start">Before you power it</text>
 <text x="84.0" y="1493.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">TX and RX cross over: each board’s TX goes to the other board’s RX.</text>
 <text x="84.0" y="1528.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Never join the SuperMini’s 5V or 3V3 pad to the Pi while it has its own USB supply.</text>
 <text x="84.0" y="1563.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">The two 1 kΩ resistors limit the current into whichever board is switched off.</text>
-<text x="84.0" y="1598.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">For a listen-only adapter, leave out the yellow wire.</text>
+<text x="84.0" y="1598.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">For a listen-only adapter, leave out the orange wire.</text>
 <text x="84.0" y="1633.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Everything here is 3.3 V, so no level shifter. Wire it with both boards off.</text>
 <text x="60.0" y="1689.0" font-size="22" font-weight="400" fill="#5a606a" text-anchor="start">Drawn for github.com/mithro/esp32-to-uart. Not tested on hardware yet.</text>
 </svg>

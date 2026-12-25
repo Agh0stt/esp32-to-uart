@@ -6,7 +6,7 @@ for the adapter.
 
 ## 1. The adapter
 
-Plug the SuperMini into a computer over USB, with the orange wire off, and open
+Plug the SuperMini into a computer over USB, with the red wire off, and open
 its serial port with any terminal program at 115200 baud. Or join the
 `tasmota-...` Wi-Fi network it opens when it has no settings, and use the web
 page's console.
@@ -28,7 +28,7 @@ name and its console lines sort with the Pi's own logs.
 
 `ConStatus` shows what has come in and who is connected. A rising `FrameErrors`
 usually means the speed is wrong; `Rx` staying at 0 with the Pi booting means
-the blue wire or the Pi's settings.
+the yellow wire or the Pi's settings.
 
 ## 2. conserver
 

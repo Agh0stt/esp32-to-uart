@@ -4,7 +4,7 @@
 > **AI in use, use at own risk.**
 
 An **ESP32-C3 SuperMini** that puts a **Raspberry Pi's serial console** on the
-network. It runs Tasmota with one extra driver, and sends what the Pi prints,
+network. For the Raspberry Pi 3B+, 4, 5, Zero W and Zero 2 W. It runs Tasmota with one extra driver, and sends what the Pi prints,
 boot log included, to:
 
 * **conserver**, `telnet` or any other TCP client, where you can also type;
@@ -28,18 +28,55 @@ layout.
 
 ## Wiring
 
-| SuperMini on its own USB supply (recommended) | SuperMini powered by the Pi |
-|---|---|
-| ![Wiring with its own USB supply](docs/images/wiring-usb-power.svg) | ![Wiring powered by the Pi](docs/images/wiring-pi-power.svg) |
+The Pi powers the SuperMini. **Leave the SuperMini's USB socket empty while the
+red wire is on**: the two supplies would feed each other.
+
+### Raspberry Pi 3B+, 4, Zero W and Zero 2 W
+
+![Wiring to the header of a Pi 3B+ or 4](docs/images/wiring-pi3-pi4.svg)
 
 | SuperMini | Wire | Raspberry Pi |
 |---|---|---|
+| 5V | red | pin 2, 5 V |
 | G | black | pin 6, ground |
-| 3 (GPIO3, RX) | blue | pin 8, GPIO 14, TXD |
-| 4 (GPIO4, TX) | yellow | pin 10, GPIO 15, RXD |
-| 5V | orange | pin 2, 5 V. **Only with nothing in the SuperMini's USB socket** |
+| 3 (GPIO3, RX) | yellow | pin 8, GPIO 14, TXD |
+| 4 (GPIO4, TX) | orange | pin 10, GPIO 15, RXD |
 
-[docs/wiring.md](docs/wiring.md) has the reasons and the resistors.
+The Zero W and Zero 2 W use the same pins, on
+[a smaller board](docs/images/wiring-zero.svg).
+
+### Raspberry Pi 5
+
+![Wiring to the UART connector of a Pi 5](docs/images/wiring-pi5.svg)
+
+| SuperMini | Wire | Raspberry Pi 5 |
+|---|---|---|
+| 5V | red | GPIO header pin 2, 5 V |
+| G | black | UART connector pin 2, ground |
+| 3 (GPIO3, RX) | yellow | UART connector pin 3, TX |
+| 4 (GPIO4, TX) | orange | UART connector pin 1, RX |
+
+The UART connector sits between the HDMI ports. Raspberry Pi's debug cable, 3-pin
+JST-SH to 0.1 inch, has these colours. It needs
+[no line in `config.txt`](docs/raspberry-pi.md#raspberry-pi-5).
+
+### Other ways
+
+[docs/wiring.md](docs/wiring.md) has the reasons, and how to give the SuperMini
+its own USB supply instead. [Flow control](docs/flow-control.md) is optional, with
+two more wires. The Pi 5's UART connector has no pins for it.
+
+## What it can miss
+
+Both boards start at the same moment. The adapter listens as soon as its own
+bootloader has loaded the firmware, before its settings and the Wi-Fi.
+
+* **After power-on**, the first lines of the Pi's own bootloader can be lost, if
+  you turned those on. How many isn't measured yet: `ConStatus` shows the delay
+  as `PowerOnMs`.
+* **The kernel's log** comes seconds later, and should be complete.
+* **After a reboot or a crash** nothing should be missing: the adapter keeps
+  running.
 
 ## Getting started
 
@@ -69,7 +106,8 @@ adapter's web page can change the list.
 
 | | |
 |---|---|
-| [docs/wiring.md](docs/wiring.md) | the two ways to wire it, and why |
+| [docs/wiring.md](docs/wiring.md) | how to wire each model, and why |
+| [docs/flow-control.md](docs/flow-control.md) | optional RTS and CTS |
 | [docs/raspberry-pi.md](docs/raspberry-pi.md) | `config.txt`, `cmdline.txt` and bootloader settings per model |
 | [docs/setup.md](docs/setup.md) | setting up the adapter, conserver and rsyslog |
 | [firmware/](firmware/README.md) | the driver, its commands, build, flash and tests |
