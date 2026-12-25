@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 2117" width="1500" height="2117" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="Raspberry Pi 5: yellow wire, J16 pin 3 (TX)  →  GPIO3 (RX); orange wire, J16 pin 1 (RX)  ←  GPIO4 (TX); black wire, J16 pin 2 (ground)  —  G; red wire, GPIO header pin 2 (5 V)  →  5V; white wire, J2 square hole to GPIO5"><title>Raspberry Pi 5</title><rect width="1500" height="2117" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 2152" width="1500" height="2152" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="Raspberry Pi 5: yellow wire, J16 pin 3 (TX)  →  GPIO3 (RX); orange wire, J16 pin 1 (RX)  ←  GPIO4 (TX); black wire, J16 pin 2 (ground)  —  G; red wire, GPIO header pin 2 (5 V)  →  5V; white wire, J2 square hole to GPIO5"><title>Raspberry Pi 5</title><rect width="1500" height="2152" fill="#fff"/>
 <text x="60.0" y="66.0" font-size="42" font-weight="700" fill="#1a1a2e" text-anchor="start">Raspberry Pi 5</text>
 <text x="60.0" y="106.0" font-size="25" font-weight="400" fill="#5a606a" text-anchor="start">The console on J16 between the HDMI ports, 5 V from the GPIO header, and reset on J2 beside the USB-C socket.</text>
 <rect x="190.0" y="200.0" width="1105.0" height="728.0" rx="39.0" fill="#2f7d4f" stroke="#14402a" stroke-width="3.0"/>
@@ -195,13 +195,14 @@
 <circle cx="1154.6" cy="1434.7" r="12.5" fill="#d6302b" stroke="#1a1a2e" stroke-width="2.2"/>
 <circle cx="298.8" cy="229.0" r="15.5" fill="#d6302b" stroke="#1a1a2e" stroke-width="2.2"/>
 <text x="298.8" y="235.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">2</text>
-<rect x="60.0" y="1780.8" width="1380.0" height="272.0" rx="10.0" fill="#f6f6f4" stroke="#c9c9c4" stroke-width="2.0"/>
+<rect x="60.0" y="1780.8" width="1380.0" height="307.0" rx="10.0" fill="#f6f6f4" stroke="#c9c9c4" stroke-width="2.0"/>
 <text x="84.0" y="1822.8" font-size="26" font-weight="700" fill="#1a1a2e" text-anchor="start">Before you power it</text>
 <text x="84.0" y="1859.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Yellow, black and orange are the colours of Raspberry Pi’s own debug cable, JST-SH to 0.1 inch.</text>
 <text x="84.0" y="1894.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Check another make by its pins: its colours can differ.</text>
 <text x="84.0" y="1929.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">The connector has no power pin, so 5 V comes from the GPIO header. Never put 5 V on the connector.</text>
 <text x="84.0" y="1964.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to J2’s square hole. The round one is ground. Set ConResetMode 5.</text>
-<text x="84.0" y="1999.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Take the red and white wires off before you plug USB into the SuperMini: the supplies would feed each other.</text>
-<text x="84.0" y="2034.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Wire it with the Pi off. For a listen-only adapter, leave out the orange and white wires.</text>
-<text x="60.0" y="2090.8" font-size="22" font-weight="400" fill="#5a606a" text-anchor="start">Drawn for github.com/mithro/esp32-to-uart. Not tested on hardware yet.</text>
+<text x="84.0" y="1999.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Measure the square hole first, with the Pi running and forced off: over 3.6 V needs a transistor, see docs/reset.md.</text>
+<text x="84.0" y="2034.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Take the red and white wires off before you plug USB into the SuperMini: the supplies would feed each other.</text>
+<text x="84.0" y="2069.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Wire it with the Pi off. For a listen-only adapter, leave out the orange and white wires.</text>
+<text x="60.0" y="2125.8" font-size="22" font-weight="400" fill="#5a606a" text-anchor="start">Drawn for github.com/mithro/esp32-to-uart. Not tested on hardware yet.</text>
 </svg>

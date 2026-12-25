@@ -325,6 +325,7 @@ def main() -> None:
             "Take the red and white wires off before you plug USB into the SuperMini: the Pi and the computer would feed each other.",
             "Red goes to the 5V pad, never to 3V3 or a GPIO: 5 V destroys them.",
             reset,
+            "Before you connect white, measure its hole to ground with the Pi on. If it is over 3.6 V, leave the wire off.",
             "Green and blue also need three lines in the Pi\u2019s config.txt: see docs/flow-control.md.",
             "Wire it with the Pi off. For a listen-only adapter, leave out the orange, green and white wires.",
         ])
@@ -345,6 +346,7 @@ def main() -> None:
                  "Check another make by its pins: its colours can differ.",
                  "The connector has no power pin, so 5 V comes from the GPIO header. Never put 5 V on the connector.",
                  "White goes to J2\u2019s square hole. The round one is ground. Set ConResetMode 5.",
+                 "Measure the square hole first, with the Pi running and forced off: over 3.6 V needs a transistor, see docs/reset.md.",
                  "Take the red and white wires off before you plug USB into the SuperMini: the supplies would feed each other.",
                  "Wire it with the Pi off. For a listen-only adapter, leave out the orange and white wires.",
              ]))

@@ -38,7 +38,8 @@ Before you connect the wire, measure from its hole to ground with the Pi on. Up 
 
 **Pi 5:** the test point next to J2, TP42, reads 3.48 V when the 5 V supply is at
 5.43 V, and 3.33 V when it is at 5.20 V. Both are 64% of the supply, so J2 looks
-like a 10 kΩ pull-up to 5 V with about 18 kΩ to ground. The Compute Module 5,
+like a 10 kΩ pull-up to 5 V with about 18 kΩ to ground. The reading without power,
+12 kΩ to ground, fits that too. The Compute Module 5,
 which has the same power chip, has that 10 kΩ to 5 V on its power button. At
 5.5 V, the most USB allows, it would be 3.5 V. It should be the same with the Pi 5
 forced off, because the 5 V stays on, but there is no reading of that. If the 18 kΩ
