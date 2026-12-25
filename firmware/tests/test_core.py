@@ -1,0 +1,163 @@
+"""console_core.h by itself. SPDX-License-Identifier: Apache-2.0"""
+import datetime
+import ipaddress
+import random
+
+import pytest
+
+
+class Ring:
+    def __init__(self, core, size=4096):
+        self.ffi, self.lib = core.ffi, core.lib
+        self.buf = self.ffi.new("uint8_t[]", size)
+        self.r = self.ffi.new("con_ring_t *")
+        self.s = self.ffi.new("con_lines_t *")
+        self.lib.con_ring_init(self.r, self.buf, size)
+
+    def put(self, data, ms=0):
+        self.lib.con_ring_write(self.r, data, len(data), ms)
+
+    def lines(self, now=0):
+        out = []
+        while self.lib.con_lines_next(self.r, self.s, now):
+            out.append((self.s.line_ms, self.ffi.string(self.s.line)))
+            self.lib.con_lines_done(self.s)
+        return out
+
+    def text(self, now=0):
+        return [t for _, t in self.lines(now)]
+
+
+def test_reader_gets_everything_in_order(core):
+    rng, r = random.Random(1), Ring(core)
+    pos, lost, out = r.ffi.new("uint32_t *"), r.ffi.new("uint32_t *"), r.ffi.new("uint8_t[]", 700)
+    sent = got = b""
+    for _ in range(400):
+        data = rng.randbytes(rng.randrange(1, 900))
+        r.put(data)
+        sent += data
+        while n := r.lib.con_ring_read(r.r, pos, out, 700, lost):
+            assert lost[0] == 0
+            got += bytes(out[0:n])
+            pos[0] += n
+    assert got == sent
+
+
+def test_overtaken_reader_is_told_how_much_it_lost(core):
+    r = Ring(core)
+    data = bytes(i * 7 % 251 for i in range(20000))
+    r.put(data)
+    pos, lost, out = r.ffi.new("uint32_t *"), r.ffi.new("uint32_t *"), r.ffi.new("uint8_t[]", 8192)
+    n = r.lib.con_ring_read(r.r, pos, out, 8192, lost)
+    assert lost[0] and lost[0] + n == len(data)
+    assert bytes(out[0:n]) == data[lost[0]:]
+
+
+def test_lines_keep_the_time_they_arrived(core):
+    r = Ring(core)
+    r.put(b"[    0.000000] Booting Linux\r\n", 100)
+    r.put(b"[    0.0", 200)
+    r.put(b"01000] Linux version 6.12\r\n\r\nlast\n", 350)
+    assert r.lines() == [(100, b"[    0.000000] Booting Linux"), (200, b"[    0.001000] Linux version 6.12"), (350, b"last")]
+
+
+def test_prompt_without_newline_is_sent_after_a_pause(core):
+    r = Ring(core)
+    r.put(b"\r\nexamplepi login: ", 1000)
+    assert r.text(1000 + r.lib.CON_IDLE_MS - 1) == []
+    assert r.lines(1000 + r.lib.CON_IDLE_MS) == [(1000, b"examplepi login: ")]
+    r.put(b"pi\r\nPassword: ", 9000)
+    assert r.lines(9000) == [(9000, b"pi")]
+
+
+@pytest.mark.parametrize("raw, want", [
+    (b"[\x1b[0;32m  OK  \x1b[0m] Started \x1b[0;1;39mssh.service\x1b[0m\r\n", [b"[  OK  ] Started ssh.service"]),
+    (b"\x1b]0;title\x07after\n", [b"after"]),
+    (b"\x1b]0;title\x1b\\after\n", [b"after"]),
+    (b"cut \x1b[31\nnext\n", [b"cut ", b"next"]),
+    (b" 10%\r 20%\r 30%\r\n", [b" 10%", b" 20%", b" 30%"]),
+    (b"a\r\r\nb\r\n", [b"a", b"b"]),
+    (b"lss\b \b\b \b\bs\n", [b"s"]),
+    (b"a\tb\x00\x01c\x7f\n", [b"a bc"]),
+    ("temp 41 \u00b0C\n".encode(), ["temp 41 \u00b0C".encode()]),
+    (b"\n\r\n\n", []),
+])
+def test_what_syslog_gets(core, raw, want):
+    r = Ring(core)
+    r.put(raw)
+    assert r.text() == want
+    # the same bytes one at a time must give the same lines
+    r = Ring(core)
+    got = []
+    for i in range(len(raw)):
+        r.put(raw[i:i + 1])
+        got += r.text()
+    assert got == want
+
+
+def test_long_line_is_split_not_cut(core):
+    r = Ring(core)
+    n = r.lib.CON_LINE_MAX
+    r.put(b"x" * (2 * n + 5) + b"\n")
+    assert [len(t) for t in r.text()] == [n, n, 5]
+
+
+def test_overrun_leaves_a_note_in_syslog(core):
+    r = Ring(core)
+    for i in range(1000):
+        r.put(b"line %04d\r\n" % i, i)
+    got = r.text()
+    assert got[0].startswith(b"[esp32-to-uart: ") and got[0].endswith(b" bytes lost here]")
+    lost = int(got[0].split()[1])
+    assert lost == r.s.lost
+    assert b"\r\n".join(got[2:]) + b"\r\n" == b"".join(b"line %04d\r\n" % i for i in range(1000))[lost + len(got[1]) + 2:]
+    assert r.lib.con_lines_waiting(r.r, r.s) == 0
+
+
+def fmt(core, utc_ms, tz, msg=b"hi"):
+    out = core.ffi.new("char[]", 700)
+    n = core.lib.con_syslog_format(out, 700, msg, utc_ms, tz, b"examplepi", b"console")
+    s = core.ffi.string(out)
+    assert len(s) == n
+    return s.decode()
+
+
+def test_syslog_time_matches_python(core):
+    rng = random.Random(2)
+    for _ in range(3000):
+        ms, tz = rng.randrange(1_500_000_000_000, 4_200_000_000_000), rng.choice([0, 630, 570, -210, -480, 765])
+        t = datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone(datetime.timedelta(minutes=tz)))
+        want = t.replace(microsecond=ms % 1000 * 1000).isoformat(timespec="milliseconds")
+        assert fmt(core, ms, tz) == f"<134>1 {want} examplepi console - - - hi"
+    assert fmt(core, 0, 630) == "<134>1 - examplepi console - - - hi"
+
+
+def allow(core, s):
+    nets = core.ffi.new("con_net_t[]", 8)
+    return nets, core.lib.con_allow_parse(s.encode(), nets, 8)
+
+
+@pytest.mark.parametrize("s", ["1.2.3", "1.2.3.4.5", "256.1.1.1", "1.2.3.4/33", "1.2.3.4/", "host", "anyone", "1.2.3.4x", "1..2.3", "0001.2.3.4", "1.1.1.1," * 9])
+def test_bad_allow_list_is_refused(core, s):
+    assert allow(core, s)[1] == -1
+
+
+def test_allow_list_matches_python(core):
+    rng = random.Random(3)
+    for _ in range(500):
+        want = [ipaddress.ip_network((rng.getrandbits(32), rng.randrange(0, 33)), strict=False) for _ in range(rng.randrange(1, 5))]
+        nets, n = allow(core, rng.choice([",", ", ", " "]).join(map(str, want)))
+        assert n == len(want)
+        for _ in range(20):
+            ip = rng.getrandbits(32)
+            if rng.random() < 0.5:
+                net = rng.choice(want)
+                ip = int(net.network_address) + rng.randrange(net.num_addresses)
+            assert core.lib.con_allowed(nets, n, ip) == any(ipaddress.ip_address(ip) in w for w in want)
+
+
+def test_empty_list_allows_nobody_and_any_allows_all(core):
+    nets, n = allow(core, "")
+    assert n == 0 and not core.lib.con_allowed(nets, n, 0x7F000001)
+    nets, n = allow(core, "any")
+    assert n == 1 and core.lib.con_allowed(nets, n, 0xCB007105)
