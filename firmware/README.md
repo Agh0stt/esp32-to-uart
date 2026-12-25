@@ -1,0 +1,93 @@
+# Firmware
+
+Tasmota for an ESP32-C3 SuperMini wired to a Raspberry Pi, as in
+[docs/wiring.md](../docs/wiring.md).
+
+> [!WARNING]
+> Not yet run on hardware.
+
+## Why a driver of its own
+
+Checked in the source of Tasmota 16.1.0:
+
+* Its **TCP bridge** never passes serial data to syslog. It appears there only as
+  hex, at the most detailed log level.
+* The bridge keeps about 256 bytes, 22 ms at 115200 baud, and reads them from
+  the main loop. A boot log overruns that whenever Tasmota does something else.
+* It keeps nothing from before a client connects or while the Wi-Fi is down.
+* Its allow list takes one address, and is forgotten at a restart.
+
+`driver/xdrv_41_0_console_bridge.ino` takes that bridge's place. Tasmota's own
+files are not changed.
+
+| File | Does |
+|---|---|
+| `driver/console_core.h` | buffer, syslog lines, TCP and telnet. Plain C, so it is tested on a PC |
+| `driver/xdrv_41_0_console_bridge.ino` | joins it to Tasmota: UART, settings, commands, web page |
+| `overlay/` | build settings, and the pins: GPIO3 *TCP Rx*, GPIO4 *TCP Tx* |
+
+A task of its own reads the UART into the buffer. Every client, and syslog,
+reads from there at its own pace, so a stalled one can't hold up the rest.
+
+## Commands
+
+| Command | Default | |
+|---|---|---|
+| `ConAllow` | none | who may connect: `192.0.2.10, 198.51.100.0/24`, `any` or `none` |
+| `ConPort` | 4001 | TCP port, 0 to close it |
+| `ConProtocol` | 1 | 1 telnet, 0 raw |
+| `ConWrite` | 1 | 0 leaves the TX pin unconnected. Changing it restarts the adapter |
+| `ConReplay` | 1 | a new connection gets: 0 only what comes next, 1 also what nobody has had yet, 2 the whole buffer |
+| `ConSyslog` | 1 | send lines to `LogHost`, `LogPort` |
+| `ConName` | the adapter's host name | host name on those lines |
+| `ConBaud` | 115200 | speed |
+| `ConSerial` | 8N1 | data bits, parity, stop bits |
+| `ConBreak` | | send a serial break |
+| `ConStatus` | | counters and clients, as JSON |
+
+## Build
+
+```
+uv run firmware/build.py
+```
+
+This fetches Tasmota at the release pinned in `build.py`, copies in `driver/`
+and `overlay/`, builds with pioarduino (the PlatformIO fork that Tasmota uses)
+and puts the images in `firmware/dist/`.
+
+## Write it to a SuperMini
+
+Take the orange wire off first, if the Pi powers the adapter. Then, with the
+board on USB, keep a copy of what is on it and write the full image:
+
+```
+uvx esptool --chip esp32c3 --port /dev/ttyACM0 read-flash 0 0x400000 backup.bin
+uvx esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0 firmware/dist/tasmota32c3-uart.factory.bin
+```
+
+If the board isn't found, hold **BOOT**, press **RST** and let go of BOOT.
+
+Later versions can go on over Wi-Fi, with `tasmota32c3-uart.bin` on the web
+page's *Firmware Upgrade*.
+
+## Test
+
+The tests run `console_core.h` on a PC, against the real conserver, rsyslog and
+telnet:
+
+```
+sudo apt install conserver-server conserver-client rsyslog telnet gcc
+uv run --no-project --with pytest --with cffi --with setuptools pytest firmware/tests
+```
+
+They check, among other things, that a boot log from before conserver connects
+arrives complete, that what it missed while away arrives once, and that syslog
+gets every line with the time it was printed.
+
+What they don't cover: the UART, the Wi-Fi and the driver around the core. Two
+things to look at on the bench:
+
+* **Flash writes.** Saving a setting stops the ESP32-C3 from reading its UART for
+  a moment. Output arriving just then may be lost. `ConStatus` counts it as
+  `Overruns`.
+* **How soon after power-on it listens.** `ConStatus` shows it as `StartMs`.
