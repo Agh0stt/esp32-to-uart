@@ -28,5 +28,5 @@ ConSyslog 1
 # the host name on the console's messages: use the Pi's
 ConName examplepi
 
-# --- flow control, needs two more wires: see docs/flow-control.md ---
-ConFlow 0
+# --- flow control, see docs/flow-control.md. 0 leaves GPIO0 and GPIO1 alone ---
+ConFlow 1

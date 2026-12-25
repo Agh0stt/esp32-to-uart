@@ -10,7 +10,7 @@ SPDX-License-Identifier: Apache-2.0
     uv run scripts/draw_wiring.py
 
 Writes these in docs/images/: wiring-pi3-pi4.svg, wiring-zero.svg,
-wiring-pi5.svg, wiring-usb-power.svg and wiring-flow-control.svg.
+wiring-pi5.svg and wiring-usb-power.svg.
 The output is the same every time; CI checks that it matches what is committed.
 
 Both boards are drawn here, to one scale, from above. The SuperMini's size and
@@ -277,20 +277,21 @@ def finish(v: Svg, name: str, title: str, y: float, width: int, wires: str) -> N
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     header = ("Before you power it", [
-        "TX and RX cross over: each board\u2019s TX goes to the other board\u2019s RX.",
-        "Take the red wire off before you plug USB into the SuperMini. Its 5V pad can be joined",
-        "straight to USB, and then the Pi and the computer would feed each other.",
+        "TX and RX cross over, and so do RTS and CTS: each output goes to the other board\u2019s input.",
+        "Take the red wire off before you plug USB into the SuperMini. Its 5V pad can be joined straight to USB,",
+        "and then the Pi and the computer would feed each other.",
         "Red goes to the 5V pad, never to 3V3 or a GPIO: 5 V destroys them.",
-        "Wire it with the Pi off. For a listen-only adapter, leave out the orange wire.",
+        "Green and blue are flow control. It also needs three lines in the Pi\u2019s config.txt: see docs/flow-control.md.",
+        "Wire it with the Pi off. For a listen-only adapter, leave out the orange and green wires.",
     ])
-    four = ["5V", "GND", "RX", "TX"]
+    six = ["5V", "GND", "RX", "TX", "CTS", "RTS"]
     powered = ["Nothing plugged into the USB-C socket.", "Power comes from the Pi\u2019s pin 2."]
     draw("wiring-pi3-pi4", "Raspberry Pi 3B+ and 4: the GPIO header",
-         "Four wires. The Pi powers the SuperMini. The header is in the same place on both; a Pi 4 is drawn.",
-         four, four, powered, header)
+         "Six wires: power from the Pi, the console, and flow control. The header is in the same place on both; a Pi 4 is drawn.",
+         six, six, powered, header, flow=True)
     draw("wiring-zero", "Raspberry Pi Zero W and Zero 2 W: the GPIO header",
-         "Four wires, to the same pins as on a Pi 4. A board sold without a header needs one soldered on.",
-         four, four, powered, header, model="Zero")
+         "Six wires, to the same pins as on a Pi 4. A board sold without a header needs one soldered on.",
+         six, six, powered, header, flow=True, model="Zero")
     draw_pi5("wiring-pi5", "Raspberry Pi 5: the UART connector",
              "Three wires to the connector between the HDMI ports, and 5 V from the GPIO header.",
              ["Nothing plugged into the USB-C socket.", "Power comes from pin 2 of the Pi\u2019s GPIO header."],
@@ -312,16 +313,6 @@ def main() -> None:
              "For a listen-only adapter, leave out the orange wire.",
              "Everything here is 3.3 V, so no level shifter. Wire it with both boards off.",
          ]), True)
-    draw("wiring-flow-control", "Optional: flow control, not on a Raspberry Pi 5",
-         "The same four wires, and two more. The pins are the same on a 3B+, 4, Zero W and Zero 2 W. See docs/flow-control.md.",
-         ["5V", "GND", "RX", "TX", "CTS", "RTS"], ["5V", "GND", "RX", "TX", "CTS", "RTS"],
-         ["Nothing plugged into the USB-C socket.", "Power comes from the Pi\u2019s pin 2."],
-         ("Before you power it", [
-             "RTS and CTS cross over, like TX and RX: each board\u2019s RTS goes to the other board\u2019s CTS.",
-             "Turn it on at both ends: ConFlow 1 on the adapter, and the settings in docs/flow-control.md on the Pi.",
-             "Take the red wire off before you plug USB into the SuperMini: the two supplies would feed each other.",
-             "The Raspberry Pi 5\u2019s UART connector has no pins for this.",
-         ]), False, True)
 
 
 if __name__ == "__main__":

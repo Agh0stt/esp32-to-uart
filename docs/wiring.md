@@ -29,6 +29,11 @@ the same in every drawing.
 | pin 6, ground | black | G | the shared ground |
 | pin 8, GPIO 14, TXD | yellow | 3 (GPIO3, RX) | what the Pi prints |
 | pin 10, GPIO 15, RXD | orange | 4 (GPIO4, TX) | what you type |
+| pin 11, GPIO 17, RTS | green | 0 (GPIO0, CTS) | the Pi asks the adapter to wait |
+| pin 36, GPIO 16, CTS | blue | 1 (GPIO1, RTS) | the adapter asks the Pi to wait |
+
+RTS and CTS cross over too. They do nothing until the Pi is
+[set up for them](flow-control.md), and the console works without them.
 
 The Zero W and Zero 2 W are a smaller board with the same header:
 
@@ -106,7 +111,7 @@ leaves GPIO4 unconnected.
 
 * **GPIO3 and GPIO4** are the pins esp32-to-gps uses for its UART, next to
   ground and 5V.
-* **GPIO0 and GPIO1** are for the optional [flow control](flow-control.md).
+* **GPIO0 and GPIO1** are for [flow control](flow-control.md).
 * **GPIO5 is kept free** for a line to the Pi's reset, which this doesn't do yet.
 * **Not GPIO20 and GPIO21.** They are the ESP32's own UART0, and its ROM prints
   a boot message on GPIO21 at every reset. The Pi would take that as typing.

@@ -41,9 +41,15 @@ red wire is on**: the two supplies would feed each other.
 | G | black | pin 6, ground |
 | 3 (GPIO3, RX) | yellow | pin 8, GPIO 14, TXD |
 | 4 (GPIO4, TX) | orange | pin 10, GPIO 15, RXD |
+| 0 (GPIO0, CTS) | green | pin 11, GPIO 17, RTS |
+| 1 (GPIO1, RTS) | blue | pin 36, GPIO 16, CTS |
 
-The Zero W and Zero 2 W use the same pins, on
-[a smaller board](docs/images/wiring-zero.svg).
+Green and blue are [flow control](docs/flow-control.md), which also needs three
+lines in the Pi's `config.txt`.
+
+The Zero W and Zero 2 W use the same pins, on a smaller board:
+
+![Wiring to the header of a Zero W or Zero 2 W](docs/images/wiring-zero.svg)
 
 ### Raspberry Pi 5
 
@@ -58,13 +64,10 @@ The Zero W and Zero 2 W use the same pins, on
 
 The UART connector sits between the HDMI ports. Raspberry Pi's debug cable, 3-pin
 JST-SH to 0.1 inch, has these colours. It needs
-[no line in `config.txt`](docs/raspberry-pi.md#raspberry-pi-5).
+[no line in `config.txt`](docs/raspberry-pi.md#raspberry-pi-5). It has no pins for
+flow control.
 
-### Other ways
-
-[docs/wiring.md](docs/wiring.md) has the reasons, and how to give the SuperMini
-its own USB supply instead. [Flow control](docs/flow-control.md) is optional, with
-two more wires. The Pi 5's UART connector has no pins for it.
+[docs/wiring.md](docs/wiring.md) has the reasons.
 
 ## What it can miss
 
@@ -107,7 +110,7 @@ adapter's web page can change the list.
 | | |
 |---|---|
 | [docs/wiring.md](docs/wiring.md) | how to wire each model, and why |
-| [docs/flow-control.md](docs/flow-control.md) | optional RTS and CTS |
+| [docs/flow-control.md](docs/flow-control.md) | RTS and CTS: the Pi's settings, and what they do at boot |
 | [docs/raspberry-pi.md](docs/raspberry-pi.md) | `config.txt`, `cmdline.txt` and bootloader settings per model |
 | [docs/setup.md](docs/setup.md) | setting up the adapter, conserver and rsyslog |
 | [firmware/](firmware/README.md) | the driver, its commands, build, flash and tests |

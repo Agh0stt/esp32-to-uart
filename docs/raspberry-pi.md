@@ -29,16 +29,20 @@ In `config.txt`:
 enable_uart=1
 uart_2ndstage=1
 dtoverlay=disable-bt
+gpio=16=a3,pd
+gpio=17=a3
 ```
 
 | Line | Does |
 |---|---|
 | `enable_uart=1` | turns on the UART on pins 8 and 10. Without it there is no console on these models |
 | `uart_2ndstage=1` | optional: also logs `start.elf`, before the kernel |
-| `dtoverlay=disable-bt` | optional: puts the full PL011 UART on the header in place of the mini UART, and turns Bluetooth off. `miniuart-bt` instead keeps Bluetooth, on the mini UART |
+| `dtoverlay=disable-bt` | puts the full PL011 UART on the header in place of the mini UART, and turns Bluetooth off. `miniuart-bt` instead keeps Bluetooth, on the mini UART |
+| `gpio=16=a3,pd` and `gpio=17=a3` | make pins 36 and 11 CTS and RTS, for the blue and green wires |
 
-Take the last one if you want [SysRq](#sysrq-over-the-console) or
-[flow control](flow-control.md): the mini UART can do neither.
+`enable_uart=1` alone is enough for a boot log. The mini UART can do neither
+[SysRq](#sysrq-over-the-console) nor [flow control](flow-control.md), so those
+need the `dtoverlay` line too.
 
 The bootloader before that has a log of its own:
 

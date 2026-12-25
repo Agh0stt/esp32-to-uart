@@ -47,7 +47,7 @@ reads from there at its own pace, so a stalled one can't hold up the rest.
 | `ConName` | the adapter's host name | host name on those lines |
 | `ConBaud` | 115200 | speed |
 | `ConSerial` | 8N1 | data bits, parity, stop bits |
-| `ConFlow` | 0 | 1 uses [RTS and CTS](../docs/flow-control.md) on GPIO1 and GPIO0. Changing it restarts the adapter |
+| `ConFlow` | 1 | [RTS and CTS](../docs/flow-control.md) on GPIO1 and GPIO0, 0 leaves those pins alone. Changing it restarts the adapter |
 | `ConBreak` | | send a serial break |
 | `ConStatus` | | counters and clients, as JSON |
 

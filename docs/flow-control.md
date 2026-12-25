@@ -4,16 +4,16 @@
 > Not tested on hardware yet. What the Pi does is read from its kernel's source
 > (raspberrypi/linux, rpi-6.12.y, 26 Dec 2026).
 
-Optional, and off by default. **It doesn't make the boot log more complete:** the
-kernel ignores CTS while it prints its messages. What it protects is what comes
-after, from programs, services and the login prompt, and what you paste in.
+**It doesn't make the boot log more complete:** the kernel ignores CTS while it
+prints its messages. What it protects is what comes after, from programs,
+services and the login prompt, and what you paste in.
 
 | Raspberry Pi | |
 |---|---|
-| 3B+, 4, Zero W, Zero 2 W | yes, with two more wires and the PL011 UART |
+| 3B+, 4, Zero W, Zero 2 W | yes, on the PL011 UART |
 | 5, on its UART connector | no, it has only TX, RX and ground |
 
-![The two extra wires](images/wiring-flow-control.svg)
+The wires are in the [main drawing](wiring.md):
 
 | Raspberry Pi | Wire | SuperMini | |
 |---|---|---|---|
@@ -22,11 +22,7 @@ after, from programs, services and the login prompt, and what you paste in.
 
 ## Turn it on
 
-On the adapter, then it restarts:
-
-```
-ConFlow 1
-```
+The adapter has it on already. `ConFlow 0` turns it off.
 
 On the Pi, in `config.txt`. The first line is needed because the mini UART's
 driver has no flow control; `miniuart-bt` does as well:

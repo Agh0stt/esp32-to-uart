@@ -26,7 +26,7 @@
 #define CON_UART_BUFFER         4096       // 0.35 s at 115200, on top of the UART's own 128 bytes
 #define CON_TYPE_BUFFER         1024       // typed by clients, not sent yet
 #define CON_EARLY_RX_PIN        3          // listened to before the settings are read
-#define CON_CTS_PIN             0          // flow control, only used with ConFlow 1
+#define CON_CTS_PIN             0          // flow control, unless ConFlow is 0
 #define CON_RTS_PIN             1
 #define CON_PORT                4001
 #define CON_TASK_PRIORITY       5          // above Tasmota's loop (1), below WiFi
@@ -97,6 +97,7 @@ void ConSettingsLoad(bool erase) {
   ConSettings.protocol = 1;
   ConSettings.replay = CON_REPLAY_NEW;
   ConSettings.syslog = 1;
+  ConSettings.flow = 1;                    // harmless without the wires: CTS is pulled to "go ahead"
 
   char key[] = XDRV_41_KEY;
   if (erase) {
