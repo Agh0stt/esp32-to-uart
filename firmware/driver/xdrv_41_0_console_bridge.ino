@@ -28,6 +28,12 @@
 #define CON_EARLY_RX_PIN        3          // listened to before the settings are read
 #define CON_CTS_PIN             0          // flow control, unless ConFlow is 0
 #define CON_RTS_PIN             1
+#define CON_RESET_PIN           5          // to the Pi's RUN, or its power button on a Pi 5
+#define CON_RESET_MS            200        // how long RUN is held low
+#define CON_BUTTON_OFF_MS       10000      // Pi 5: held this long, its button forces the power off
+#define CON_BUTTON_WAIT_MS      3000       // then let go
+#define CON_BUTTON_ON_MS        300        // and pressed again to start it
+#define CON_RESET_QUIET_MS      10000      // after connecting to MQTT, when retained messages come in
 #define CON_PORT                4001
 #define CON_TASK_PRIORITY       5          // above Tasmota's loop (1), below WiFi
 #define CON_SYSLOG_HOLD_MS      1000       // after the first message, so that ARP can finish
@@ -50,6 +56,7 @@ struct {
   uint8_t  replay;                         // 0 none, 1 what nobody has had yet, 2 all of the buffer
   uint8_t  syslog;
   uint8_t  flow;                           // 1 RTS and CTS
+  uint8_t  reset;                          // 0 off, 1 RUN, 5 the power button of a Pi 5
   char     name[33];                       // host name in syslog, empty for Tasmota's own
   char     allow[97];
 } ConSettings;
@@ -67,6 +74,9 @@ struct {
   con_lines_t    lines;
   volatile uint32_t overrun = 0;           // times the UART was not emptied in time
   volatile uint32_t frame = 0;             // frame and parity errors: usually the wrong speed
+  volatile bool  resetting = false;
+  uint32_t       resets = 0;
+  uint32_t       mqtt_ms = 0;              // when MQTT last connected
   volatile uint32_t brk = 0;               // breaks received: the Pi's TXD held low, such as while it has no power
   uint32_t       sent = 0;                 // bytes typed by clients
   bool           loaded = false;           // ConSettings is filled in
@@ -99,6 +109,8 @@ void ConSettingsLoad(bool erase) {
   ConSettings.syslog = 1;
   ConSettings.flow = 1;                    // harmless without the wires: CTS is pulled to "go ahead"
 
+  ConSettings.reset = 1;
+
   char key[] = XDRV_41_KEY;
   if (erase) {
     UfsJsonSettingsDelete(key);
@@ -118,6 +130,7 @@ void ConSettingsLoad(bool erase) {
   ConSettings.replay = root.getUInt(PSTR("Replay"), ConSettings.replay);
   ConSettings.syslog = root.getUInt(PSTR("Syslog"), ConSettings.syslog);
   ConSettings.flow = root.getUInt(PSTR("Flow"), ConSettings.flow);
+  ConSettings.reset = root.getUInt(PSTR("ResetMode"), ConSettings.reset);
   strlcpy(ConSettings.name, root.getStr(PSTR("Name"), ""), sizeof(ConSettings.name));
   strlcpy(ConSettings.allow, root.getStr(PSTR("Allow"), ""), sizeof(ConSettings.allow));
 }
@@ -128,9 +141,9 @@ void ConSettingsSave(void) {
   if (crc32 == ConSettings.crc32) { return; }
   ConSettings.crc32 = crc32;
   Response_P(PSTR("{\"" XDRV_41_KEY "\":{\"Crc\":%u,\"Baud\":%u,\"Port\":%u,\"Config\":%u,\"Write\":%u,\"Protocol\":%u,"
-                  "\"Replay\":%u,\"Syslog\":%u,\"Flow\":%u,\"Name\":\"%s\",\"Allow\":\"%s\"}}"),
+                  "\"Replay\":%u,\"Syslog\":%u,\"Flow\":%u,\"ResetMode\":%u,\"Name\":\"%s\",\"Allow\":\"%s\"}}"),
              ConSettings.crc32, ConSettings.baud, ConSettings.port, ConSettings.config, ConSettings.write, ConSettings.protocol,
-             ConSettings.replay, ConSettings.syslog, ConSettings.flow, ConSettings.name, ConSettings.allow);
+             ConSettings.replay, ConSettings.syslog, ConSettings.flow, ConSettings.reset, ConSettings.name, ConSettings.allow);
   if (!UfsJsonSettingsWrite(ResponseData())) {
     AddLog(LOG_LEVEL_ERROR, PSTR("CON: Could not save the settings"));
   }
@@ -271,6 +284,53 @@ void ConInit(void) {
 }
 
 /*********************************************************************************************\
+ * Reset
+ *
+ * The pin is an input, so not driven at all, except while a reset is going on. It is never
+ * driven high. Whatever restarts the adapter makes it an input again.
+\*********************************************************************************************/
+
+void ConResetHold(uint32_t ms) {
+  gpio_num_t pin = (gpio_num_t)CON_RESET_PIN;
+  gpio_set_level(pin, 0);
+  gpio_set_direction(pin, GPIO_MODE_OUTPUT_OD);
+  vTaskDelay(pdMS_TO_TICKS(ms));
+  gpio_set_direction(pin, GPIO_MODE_INPUT);
+}
+
+// A task of its own, so that nothing the main loop is busy with can keep the Pi held in reset.
+void ConResetTask(void *arg) {
+  if (5 == (int)arg) {
+    ConResetHold(CON_BUTTON_OFF_MS);
+    vTaskDelay(pdMS_TO_TICKS(CON_BUTTON_WAIT_MS));
+    ConResetHold(CON_BUTTON_ON_MS);
+  } else {
+    ConResetHold(CON_RESET_MS);
+  }
+  Con.resetting = false;
+  vTaskDelete(nullptr);
+}
+
+const char* ConResetRefused(void) {        // nullptr if it may go ahead
+  if (!ConSettings.reset) { return PSTR("Off, see ConResetMode"); }
+  if (TasmotaGlobal.gpio_pin[CON_RESET_PIN]) { return PSTR("GPIO5 is in use"); }
+  if (Con.resetting) { return PSTR("Already resetting"); }
+  if (TasmotaGlobal.restart_flag || TasmotaGlobal.ota_state_flag) { return PSTR("The adapter is about to restart"); }
+  switch (TasmotaGlobal.last_source) {
+    case SRC_WEBGUI:
+    case SRC_WEBCOMMAND:
+    case SRC_WEBCONSOLE:
+    case SRC_WEB:
+      if (!strlen(SettingsText(SET_WEBPWD))) { return PSTR("Set WebPassword first"); }
+      break;
+    case SRC_MQTT:                         // a retained message must not reset the Pi at every connect
+      if ((millis() - Con.mqtt_ms) < CON_RESET_QUIET_MS) { return PSTR("Too soon after connecting to MQTT"); }
+      break;
+  }
+  return nullptr;
+}
+
+/*********************************************************************************************\
  * TCP
 \*********************************************************************************************/
 
@@ -383,11 +443,12 @@ void ConLoop(void) {
 \*********************************************************************************************/
 
 const char kConCommands[] PROGMEM = "Con|"  // Prefix
-  "Port|Allow|Write|Protocol|Replay|Syslog|Name|Baud|Serial|Flow|Break|Status";
+  "Port|Allow|Write|Protocol|Replay|Syslog|Name|Baud|Serial|Flow|Break|ResetMode|Reset|Status";
 
 void (* const ConCommand[])(void) PROGMEM = {
   &CmndConPort, &CmndConAllow, &CmndConWrite, &CmndConProtocol, &CmndConReplay, &CmndConSyslog, &CmndConName,
-  &CmndConBaud, &CmndConSerial, &CmndConFlow, &CmndConBreak, &CmndConStatus };
+  &CmndConBaud, &CmndConSerial, &CmndConFlow, &CmndConBreak,
+  &CmndConResetMode, &CmndConReset, &CmndConStatus };
 
 void CmndConPort(void) {
   if (XdrvMailbox.data_len && XdrvMailbox.payload >= 0 && XdrvMailbox.payload <= 65535) {
@@ -484,6 +545,38 @@ void CmndConFlow(void) {
   if (was != ConSettings.flow) { TasmotaGlobal.restart_flag = 2; }  // the pins are set up at start
 }
 
+void CmndConResetMode(void) {
+  // 0 off, 1 pull RUN low, 5 hold and then press the power button of a Raspberry Pi 5
+  if (XdrvMailbox.data_len && (0 == XdrvMailbox.payload || 1 == XdrvMailbox.payload || 5 == XdrvMailbox.payload)) {
+    ConSettings.reset = XdrvMailbox.payload;
+  }
+  ResponseCmndNumber(ConSettings.reset);
+}
+
+void CmndConReset(void) {
+  // ConReset 1. Without the 1 it only says whether it could.
+  const char *refused = ConResetRefused();
+  if (refused) {
+    ResponseCmndChar_P(refused);
+    return;
+  }
+  if (1 != XdrvMailbox.payload) {
+    ResponseCmndChar_P(PSTR("Ready, ConReset 1 resets the Pi"));
+    return;
+  }
+  Con.resetting = true;
+  if (pdPASS != xTaskCreate(ConResetTask, "conreset", 2048, (void*)(int)ConSettings.reset, CON_TASK_PRIORITY, nullptr)) {
+    Con.resetting = false;
+    ResponseCmndError();
+    return;
+  }
+  Con.resets++;
+  char source[TOPSZ];
+  AddLog(LOG_LEVEL_INFO, PSTR("CON: Resetting the Pi, asked by %s"),
+         GetTextIndexed(source, sizeof(source), TasmotaGlobal.last_source, kCommandSource));
+  ResponseCmndDone();
+}
+
 void CmndConBreak(void) {
   if (Con.tx < 0) {
     ResponseCmndError();
@@ -494,9 +587,9 @@ void CmndConBreak(void) {
 }
 
 void ConResponseStatus(void) {
-  ResponseAppend_P(PSTR("{\"Rx\":%u,\"Tx\":%u,\"Overruns\":%u,\"FrameErrors\":%u,\"Breaks\":%u,\"Flow\":%u,\"Buffer\":%u,\"StartMs\":%u,\"PowerOnMs\":%u,\"Refused\":%u,"
+  ResponseAppend_P(PSTR("{\"Rx\":%u,\"Tx\":%u,\"Overruns\":%u,\"FrameErrors\":%u,\"Breaks\":%u,\"Flow\":%u,\"Buffer\":%u,\"StartMs\":%u,\"PowerOnMs\":%u,\"Resets\":%u,\"Refused\":%u,"
                         "\"Syslog\":{\"Lines\":%u,\"Waiting\":%u,\"Lost\":%u},\"Clients\":["),
-                   Con.ring.head, Con.sent, Con.overrun, Con.frame, Con.brk, Con.flow, Con.ring.size, Con.start_ms, Con.power_ms, Con.server.rejected,
+                   Con.ring.head, Con.sent, Con.overrun, Con.frame, Con.brk, Con.flow, Con.ring.size, Con.start_ms, Con.power_ms, Con.resets, Con.server.rejected,
                    Con.syslog_lines, con_lines_waiting(&Con.ring, &Con.lines), Con.lines.lost);
   bool more = false;
   for (uint32_t i = 0; i < CON_CLIENTS; i++) {
@@ -554,6 +647,9 @@ bool Xdrv41(uint32_t function) {
         case FUNC_LOOP:
         case FUNC_SLEEP_LOOP:
           ConLoop();
+          break;
+        case FUNC_MQTT_INIT:
+          Con.mqtt_ms = millis();
           break;
         case FUNC_JSON_APPEND:
           ResponseAppend_P(PSTR(",\"Console\":"));

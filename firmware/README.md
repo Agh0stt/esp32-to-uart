@@ -49,6 +49,8 @@ reads from there at its own pace, so a stalled one can't hold up the rest.
 | `ConSerial` | 8N1 | data bits, parity, stop bits |
 | `ConFlow` | 1 | [RTS and CTS](../docs/flow-control.md) on GPIO1 and GPIO0, 0 leaves those pins alone. Changing it restarts the adapter |
 | `ConBreak` | | send a serial break |
+| `ConResetMode` | 1 | what [`ConReset`](../docs/reset.md) does: 1 pulls the Pi's RUN low, 5 works a Pi 5's power button, 0 nothing |
+| `ConReset 1` | | reset the Pi. Without the 1 it only says whether it would |
 | `ConStatus` | | counters and clients, as JSON |
 
 ## Build

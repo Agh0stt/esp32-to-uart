@@ -23,7 +23,7 @@ layout.
 |---|---|
 | 1. Wiring diagrams | drawn, **not yet tested on hardware** |
 | 2. Console bridge | passes its tests on a PC against real conserver, rsyslog and telnet |
-| 3. Firmware for the ESP32-C3 | being built, **not yet run on hardware** |
+| 3. Firmware for the ESP32-C3 | builds and starts in Espressif's emulator, **not yet run on hardware** |
 | 4. Wiring and firmware confirmed on the bench | not started |
 
 ## Wiring
@@ -31,43 +31,44 @@ layout.
 The Pi powers the SuperMini. **Leave the SuperMini's USB socket empty while the
 red wire is on**: the two supplies would feed each other.
 
-### Raspberry Pi 3B+, 4, Zero W and Zero 2 W
-
-![Wiring to the header of a Pi 3B+ or 4](docs/images/wiring-pi3-pi4.svg)
-
-| SuperMini | Wire | Raspberry Pi |
-|---|---|---|
-| 5V | red | pin 2, 5 V |
-| G | black | pin 6, ground |
-| 3 (GPIO3, RX) | yellow | pin 8, GPIO 14, TXD |
-| 4 (GPIO4, TX) | orange | pin 10, GPIO 15, RXD |
-| 0 (GPIO0, CTS) | green | pin 11, GPIO 17, RTS |
-| 1 (GPIO1, RTS) | blue | pin 36, GPIO 16, CTS |
+| Wire | SuperMini | 3B+, 4, Zero W, Zero 2 W | 5 |
+|---|---|---|---|
+| red | 5V | pin 2, 5 V | pin 2, 5 V |
+| black | G | pin 6, ground | J16 pin 2, ground |
+| yellow | 3 (GPIO3, RX) | pin 8, TXD | J16 pin 3, TX |
+| orange | 4 (GPIO4, TX) | pin 10, RXD | J16 pin 1, RX |
+| green | 0 (GPIO0, CTS) | pin 11, RTS | |
+| blue | 1 (GPIO1, RTS) | pin 36, CTS | |
+| white | 5 (GPIO5) | RUN | J2, through a BSS138 |
 
 Green and blue are [flow control](docs/flow-control.md), which also needs three
-lines in the Pi's `config.txt`.
+lines in the Pi's `config.txt`. White is [reset](docs/reset.md).
+[docs/wiring.md](docs/wiring.md) has the reasons.
 
-The Zero W and Zero 2 W use the same pins, on a smaller board:
+### Raspberry Pi 3B+
 
-![Wiring to the header of a Zero W or Zero 2 W](docs/images/wiring-zero.svg)
+![Wiring of a Raspberry Pi 3B+](docs/images/wiring-pi3bplus.svg)
+
+### Raspberry Pi 4
+
+![Wiring of a Raspberry Pi 4](docs/images/wiring-pi4.svg)
 
 ### Raspberry Pi 5
 
-![Wiring to the UART connector of a Pi 5](docs/images/wiring-pi5.svg)
+![Wiring of a Raspberry Pi 5](docs/images/wiring-pi5.svg)
 
-| SuperMini | Wire | Raspberry Pi 5 |
-|---|---|---|
-| 5V | red | GPIO header pin 2, 5 V |
-| G | black | UART connector pin 2, ground |
-| 3 (GPIO3, RX) | yellow | UART connector pin 3, TX |
-| 4 (GPIO4, TX) | orange | UART connector pin 1, RX |
-
-The UART connector sits between the HDMI ports. Raspberry Pi's debug cable, 3-pin
+J16 is the UART connector between the HDMI ports, also called the debug connector. Raspberry Pi's debug cable, 3-pin
 JST-SH to 0.1 inch, has these colours. It needs
 [no line in `config.txt`](docs/raspberry-pi.md#raspberry-pi-5). It has no pins for
-flow control.
+flow control. For reset, also set `ConResetMode 5`.
 
-[docs/wiring.md](docs/wiring.md) has the reasons.
+### Raspberry Pi Zero W
+
+![Wiring of a Raspberry Pi Zero W](docs/images/wiring-zero-w.svg)
+
+### Raspberry Pi Zero 2 W
+
+![Wiring of a Raspberry Pi Zero 2 W](docs/images/wiring-zero-2-w.svg)
 
 ## What it can miss
 
@@ -105,11 +106,20 @@ The connection is not encrypted, and neither is syslog. Keep the adapter on a
 network you trust, and set `WebPassword`: without it, anyone who can open the
 adapter's web page can change the list.
 
+## Who can reset the Pi
+
+`ConReset 1` resets the Pi over the white wire, like a reset button, and it is on
+from the start. It works over USB, over MQTT if you set that up, and from the
+adapter's web page **once `WebPassword` is set**. Clients of the console port
+can't send it. Nothing else pulls the wire: not power-up, a restart, a lost Wi-Fi
+or an update. [docs/reset.md](docs/reset.md) has the rest.
+
 ## What is in here
 
 | | |
 |---|---|
 | [docs/wiring.md](docs/wiring.md) | how to wire each model, and why |
+| [docs/reset.md](docs/reset.md) | resetting the Pi: where to connect, and who can do it |
 | [docs/flow-control.md](docs/flow-control.md) | RTS and CTS: the Pi's settings, and what they do at boot |
 | [docs/raspberry-pi.md](docs/raspberry-pi.md) | `config.txt`, `cmdline.txt` and bootloader settings per model |
 | [docs/setup.md](docs/setup.md) | setting up the adapter, conserver and rsyslog |

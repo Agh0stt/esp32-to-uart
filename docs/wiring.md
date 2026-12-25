@@ -6,11 +6,13 @@
 The Pi powers the SuperMini from its 5 V pin. Where the console wires go depends
 on the model:
 
-| Raspberry Pi | Console | Drawing |
-|---|---|---|
-| 3B+, 4 | 40-pin header | [wiring-pi3-pi4.svg](images/wiring-pi3-pi4.svg) |
-| Zero W, Zero 2 W | 40-pin header, same pins | [wiring-zero.svg](images/wiring-zero.svg) |
-| 5 | its own UART connector, between the HDMI ports | [wiring-pi5.svg](images/wiring-pi5.svg) |
+| Raspberry Pi | Console | Reset | Drawing |
+|---|---|---|---|
+| 3B+ | 40-pin header | RUN, on J2 | [wiring-pi3bplus.svg](images/wiring-pi3bplus.svg) |
+| 4 | 40-pin header | RUN, on J2 | [wiring-pi4.svg](images/wiring-pi4.svg) |
+| 5 | J16, the UART connector between the HDMI ports | J2, a power button | [wiring-pi5.svg](images/wiring-pi5.svg) |
+| Zero W | 40-pin header | RUN hole | [wiring-zero-w.svg](images/wiring-zero-w.svg) |
+| Zero 2 W | 40-pin header | RUN pad underneath | [wiring-zero-2-w.svg](images/wiring-zero-2-w.svg) |
 
 **TX and RX cross over.** Each board's TX goes to the other board's RX. Both
 sides are 3.3 V, so there is no level shifter. Neither side takes 5 V on these
@@ -21,7 +23,7 @@ the same in every drawing.
 
 ## 3B+, 4, Zero W and Zero 2 W
 
-![Wiring to the header of a Pi 3B+ or 4](images/wiring-pi3-pi4.svg)
+![Wiring of a Raspberry Pi 4](images/wiring-pi4.svg)
 
 | Raspberry Pi | Wire | SuperMini | What it carries |
 |---|---|---|---|
@@ -35,29 +37,29 @@ the same in every drawing.
 RTS and CTS cross over too. They do nothing until the Pi is
 [set up for them](flow-control.md), and the console works without them.
 
-The Zero W and Zero 2 W are a smaller board with the same header:
-
-![Wiring to the header of a Zero W or Zero 2 W](images/wiring-zero.svg)
+The reset wire, white from GPIO5, goes to a different place on each model:
+[reset.md](reset.md).
 
 ## Raspberry Pi 5
 
-![Wiring to the UART connector of a Pi 5](images/wiring-pi5.svg)
+![Wiring of a Raspberry Pi 5](images/wiring-pi5.svg)
 
 | Raspberry Pi 5 | Wire | SuperMini | What it carries |
 |---|---|---|---|
 | GPIO header pin 2, 5 V | red | 5V | power |
-| UART connector pin 2, ground | black | G | the shared ground |
-| UART connector pin 3, TX | yellow | 3 (GPIO3, RX) | what the Pi prints |
-| UART connector pin 1, RX | orange | 4 (GPIO4, TX) | what you type |
+| J16 pin 2, ground | black | G | the shared ground |
+| J16 pin 3, TX | yellow | 3 (GPIO3, RX) | what the Pi prints |
+| J16 pin 1, RX | orange | 4 (GPIO4, TX) | what you type |
 
 * The Pi 5's bootloader prints here first, so nothing is missing that would be
   on the 40-pin header.
-* The connector is a 3-pin JST-SH, 1 mm pitch. Raspberry Pi's *3-pin JST-SH to
+* J16, printed `UART` on the board, is a 3-pin JST-SH, 1 mm pitch. Raspberry Pi's *3-pin JST-SH to
   0.1-inch header* cable fits; one comes with the Debug Probe. TX and RX are
   named from the Pi's side.
 * **It has no power pin**, only ground and two signals, so 5 V comes from the
   GPIO header.
 * **It has no flow control** either.
+* The reset wire goes to J2 [through a BSS138](reset.md#raspberry-pi-5).
 * Another make of cable can have other colours. With the Pi on and nothing else
   connected, pin 3 (TX) sits at about 3.3 V.
 
@@ -103,16 +105,18 @@ the Wi-Fi is up.
 
 ## Listening only
 
-Leave out the orange wire and nothing on the network can type at the Pi,
+Leave out the orange and white wires and nothing on the network can type at the Pi
+or reset it,
 whatever the adapter's settings say. `ConWrite 0` does the same in firmware: it
-leaves GPIO4 unconnected.
+leaves GPIO4 unconnected. `ConResetMode 0` turns the reset off.
 
 ## Why these SuperMini pins
 
 * **GPIO3 and GPIO4** are the pins esp32-to-gps uses for its UART, next to
   ground and 5V.
 * **GPIO0 and GPIO1** are for [flow control](flow-control.md).
-* **GPIO5 is kept free** for a line to the Pi's reset, which this doesn't do yet.
+* **GPIO5** is the [reset](reset.md). It isn't driven while the ESP32-C3 starts.
+* **GPIO6, GPIO7 and GPIO10** are left over, for a JTAG probe one day.
 * **Not GPIO20 and GPIO21.** They are the ESP32's own UART0, and its ROM prints
   a boot message on GPIO21 at every reset. The Pi would take that as typing.
 * **Not GPIO2, GPIO8 or GPIO9.** The ESP32-C3 reads them as it starts. A Pi

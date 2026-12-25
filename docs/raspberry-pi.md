@@ -53,7 +53,7 @@ The bootloader before that has a log of its own:
 
 ## Raspberry Pi 5
 
-The adapter is on the [UART connector](wiring.md#raspberry-pi-5), which is the
+The adapter is on [J16, the UART connector](wiring.md#raspberry-pi-5), which is the
 Pi 5's first serial port and `serial0`. Nothing is needed in `config.txt`.
 
 * **Bootloader log:** `sudo rpi-eeprom-config --edit`, set `BOOT_UART=1`. It comes

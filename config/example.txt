@@ -30,3 +30,6 @@ ConName examplepi
 
 # --- flow control, see docs/flow-control.md. 0 leaves GPIO0 and GPIO1 alone ---
 ConFlow 1
+
+# --- reset: 1 pulls RUN low, 5 works the power button of a Raspberry Pi 5, 0 off ---
+ConResetMode 1
