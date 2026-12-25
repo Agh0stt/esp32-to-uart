@@ -1,0 +1,529 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["esptool==5.7.0"]
+# ///
+"""Prepare one ESP32-C3 SuperMini after another over USB, for one site.
+
+SPDX-License-Identifier: Apache-2.0
+
+    uv run scripts/prepare_boards.py config/<site>.txt
+    uv run scripts/prepare_boards.py config/<site>.txt --dry-run --once
+
+For each board it writes the firmware (and checks it), joins the site's Wi-Fi,
+points syslog at the site's server, and prints the board's name, MAC and
+address as one row for your list of devices. Then it waits for the next board.
+docs/setup.md has the rest.
+
+What it never does:
+
+* show, log or save the Wi-Fi password. It comes from the connection that
+  NetworkManager has saved on this computer, or is typed in, and goes straight
+  to the board. It is never an argument, and never in a file.
+* touch `ConAllow`. Nobody may connect to a new board's console, and a board
+  that already lets somebody in keeps its list.
+* write to a board whose flash it doesn't recognise, or choose between two
+  boards it hasn't seen. It stops and says so.
+
+Linux only: it finds boards under /dev/serial/by-id, by MAC.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import getpass
+import glob
+import hashlib
+import json
+import os
+import pathlib
+import re
+import select
+import subprocess
+import sys
+import termios
+import time
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+
+# --- the firmware this writes ------------------------------------------------
+# The images are on the branch firmware-<RELEASE> of this repository.
+RELEASE = "0.1.1"
+FACTORY, SAFEBOOT, APP = "tasmota32c3-uart.factory.bin", "tasmota32c3-safeboot.bin", "tasmota32c3-uart.bin"
+# file: (where it goes in the flash, SHA-256 of the file)
+IMAGES = {
+    FACTORY: (0x0, "9de96ba2188c97347ad6e78147b71bc4589f548df0b662fa5428ef16aa1d8d48"),
+    SAFEBOOT: (0x10000, "a8ed502e7c0b67f05649eb5815cd0d6eb44e58ba368f42bb9eeb55bf83682b30"),
+    APP: (0xE0000, "bbcfedfb89735d20c5d9cc72652c8ca03b606aaf5bcda5929aa47a6ccdeab288"),
+}
+
+# --- how a flash is recognised -----------------------------------------------
+# Three short reads: the partition table, and the first 288 bytes at each of
+# the two places an application starts. Those 288 bytes hold the SHA-256 of the
+# build, so they differ between any two builds. Each is kept here as a SHA-256.
+TABLE_AT, TABLE_LEN, HEAD_LEN = 0x8000, 0xC00, 288
+READS = ((TABLE_AT, TABLE_LEN), (0x10000, HEAD_LEN), (0xE0000, HEAD_LEN))
+OUR_TABLE = "df5164adef86e2e25528e7ff467f688838d319dd4515ba1a2ba41a9d35a4b73f"
+# release: (recovery image at 0x10000, firmware at 0xe0000)
+OURS = {
+    "0.1.0": ("32a60983b767c97f8f699f63a3bc39602bb062e565bae971c239631a30b31565",
+              "0d3d51fb0ea14f97328ef0f942ddb5882761debe2a9ab7e99dda9f3dc3980b37"),
+    "0.1.1": ("f225ab3640b5d01aa1cf24beaa2b62796ffa5eb1df12c97f6c982328782b74ea",
+              "c0dd9f8a0d0cad9a59abdcf3d651857c10a676c35b5a8e30d4fedc7e5118b3aa"),
+}
+# What a SuperMini comes with: (partition table, application at 0x10000).
+AS_SOLD = {
+    # Arduino sketch built 2023-02-08 with ESP-IDF v4.4.4, seen on two boards
+    ("148b959cbff1c38aa8e1d5c0ba9d612c54997b945e56a63f41223eef650653a1",
+     "bccc08596ca8a51d81af22236db589729b158206190cd1a083f8fdb50954a715"),
+}
+
+BY_ID = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00"
+MAC_RE = re.compile(r"((?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2})")
+WITHHELD = "(a line with the password in it was left out)"
+
+
+class Stop(Exception):
+    """Something this script must not go past. The message is for the person."""
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+# --- the site file -----------------------------------------------------------
+def read_site(path: pathlib.Path) -> dict[str, str]:
+    """`key = value` lines: ssid, loghost, and optionally logport and nm-connection."""
+    site = {"logport": "514"}
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, eq, value = line.partition("=")
+        key, value = key.strip().lower(), value.strip()
+        if not eq or key not in ("ssid", "loghost", "logport", "nm-connection") or not value:
+            raise Stop(f"{path}, line {number}: expected ssid, loghost, logport or nm-connection, then = and a value")
+        site[key] = value
+    for key in ("ssid", "loghost"):
+        if key not in site:
+            raise Stop(f"{path}: no {key}")
+    if not re.fullmatch(r"[A-Za-z0-9.:-]+", site["loghost"]):
+        raise Stop(f"{path}: loghost is not a host name or an address")
+    if not site["logport"].isdigit() or not 0 < int(site["logport"]) < 65536:
+        raise Stop(f"{path}: logport is not a port number")
+    if not sendable(site["ssid"]):
+        raise Stop(f"{path}: the ssid has a ; or a character that can't be sent in one command")
+    site.setdefault("nm-connection", site["ssid"])
+    return site
+
+
+def sendable(text: str) -> bool:
+    """Whether Tasmota's Backlog would take this as one whole value."""
+    return bool(text) and text == text.strip() and ";" not in text and text.isprintable()
+
+
+def wifi_password(connection: str) -> str:
+    """The saved password of a NetworkManager connection, or a typed one. Never shown."""
+    password = ""
+    for prefix in ([], ["sudo", "-n"]):
+        try:
+            done = subprocess.run(
+                [*prefix, "nmcli", "--show-secrets", "--escape", "no", "--get-values",
+                 "802-11-wireless-security.psk", "connection", "show", connection],
+                capture_output=True, text=True)
+        except FileNotFoundError:
+            break
+        password = done.stdout.rstrip("\n") if done.returncode == 0 else ""
+        if password:
+            break
+    if not password:
+        if not sys.stdin.isatty():
+            raise Stop(f"NetworkManager has no saved password for a connection called {connection!r}, "
+                       "and there is no terminal to ask at. Save that network on this computer, "
+                       "or name the saved one with nm-connection in the site file.")
+        password = getpass.getpass(f"No saved connection {connection!r}. Wi-Fi password (not shown): ")
+    if not 8 <= len(password) <= 64 or not sendable(password):
+        raise Stop("The Wi-Fi password can't be sent: it must be 8 to 64 characters, "
+                   "with no ; and no space at either end.")
+    return password
+
+
+# --- which board ---------------------------------------------------------------
+def norm_mac(text: str) -> str:
+    return text.replace("-", ":").upper()
+
+
+def connected() -> dict[str, str]:
+    """MAC: port, for every ESP32 with its own USB that is plugged in."""
+    found = {}
+    for path in sorted(glob.glob(BY_ID)):
+        match = MAC_RE.search(os.path.basename(path))
+        if match:
+            found[norm_mac(match.group(1))] = path
+    return found
+
+
+def done_macs(listing: pathlib.Path) -> set[str]:
+    if not listing.exists():
+        return set()
+    return {norm_mac(m.group(1)) for line in listing.read_text().splitlines() if (m := MAC_RE.search(line))}
+
+
+def choose(boards: dict[str, str], done: set[str], wanted: str | None) -> str | None:
+    """The MAC to work on, None if there is nothing to do yet. Stops if it would have to guess."""
+    if wanted:
+        if wanted not in boards:
+            raise Stop(f"No board with MAC {wanted} is connected.")
+        return wanted
+    new = [mac for mac in boards if mac not in done]
+    if len(new) > 1:
+        raise Stop(f"{len(new)} boards are connected that this site's list doesn't have: "
+                   + ", ".join(new) + ". Leave one plugged in, or pick one with --mac.")
+    return new[0] if new else None
+
+
+# --- what is on the flash ------------------------------------------------------
+def classify(table: bytes, low: bytes, high: bytes) -> str:
+    """'empty', 'as-sold', one of our releases, or 'unknown'."""
+    if all(set(part) == {0xFF} for part in (table, low, high)):
+        return "empty"
+    prints = (sha256(table), sha256(low), sha256(high))
+    if prints[:2] in AS_SOLD:
+        return "as-sold"
+    if prints[0] == OUR_TABLE:
+        for release, (_, app) in OURS.items():
+            if prints[2] == app and any(prints[1] == boot for boot, _ in OURS.values()):
+                return release
+    return "unknown"
+
+
+def plan(kind: str, low: bytes) -> list[str]:
+    """The image files to write, in order. [] when the board is up to date."""
+    if kind in ("empty", "as-sold"):
+        return [FACTORY]
+    if kind == RELEASE and sha256(low) == OURS[RELEASE][0]:
+        return []
+    if kind in OURS:
+        return [SAFEBOOT, APP]  # these two leave the settings where they are
+    raise Stop("This board holds something this script doesn't recognise. Nothing was written to it. "
+               "If it is meant to become a console adapter, write the factory image by hand, "
+               "as firmware/README.md says.")
+
+
+def load_images(folder: pathlib.Path | None) -> dict[str, bytes]:
+    """The three image files, checked against the SHA-256 this script was written for."""
+    if folder is None:
+        folder = REPO / "tmp" / f"firmware-{RELEASE}"
+        if not all((folder / name).exists() for name in IMAGES):
+            print(f"Fetching the firmware-{RELEASE} branch for the images", flush=True)
+            folder.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "-C", str(REPO), "fetch", "-q", "origin", f"firmware-{RELEASE}"], check=True)
+            for name in IMAGES:
+                blob = subprocess.run(["git", "-C", str(REPO), "show", f"FETCH_HEAD:{name}"],
+                                      check=True, capture_output=True).stdout
+                (folder / name).write_bytes(blob)
+    images = {}
+    for name, (_, want) in IMAGES.items():
+        data = (folder / name).read_bytes()
+        if sha256(data) != want:
+            raise Stop(f"{folder / name} is not release {RELEASE}: its SHA-256 is {sha256(data)}, not {want}.")
+        images[name] = data
+    return images
+
+
+def flash(port: str, mac: str, images: dict[str, bytes], dry_run: bool) -> tuple[str, list[str]]:
+    """Look at the board's flash and write what it needs. Returns what was there and what was written."""
+    from esptool.cmds import attach_flash, detect_chip, erase_flash, read_flash, reset_chip, run_stub, write_flash
+
+    esp = detect_chip(port)
+    try:
+        if esp.CHIP_NAME != "ESP32-C3":
+            raise Stop(f"This is an {esp.CHIP_NAME}, not an ESP32-C3. Nothing was written to it.")
+        chip_mac = ":".join(f"{byte:02X}" for byte in esp.read_mac())
+        if chip_mac != mac:
+            raise Stop("The chip's MAC isn't the one in its USB name. Nothing was written to it.")
+        esp = run_stub(esp)
+        attach_flash(esp)
+        size_code = (esp.flash_id() >> 16) & 0xFF
+        if size_code < 0x16:
+            raise Stop("This board has less than 4 MB of flash. Nothing was written to it.")
+        table, low, high = (read_flash(esp, at, length, None, no_progress=True) for at, length in READS)
+        kind = classify(table, low, high)
+        print(f"On the board: {describe(kind)}", flush=True)
+        files = plan(kind, low)
+        if files and not dry_run:
+            if files == [FACTORY]:
+                erase_flash(esp)
+            # write_flash reads back the SHA-256 of what it wrote, and raises if it differs
+            write_flash(esp, [(IMAGES[name][0], images[name]) for name in files])
+            table, low, high = (read_flash(esp, at, length, None, no_progress=True) for at, length in READS)
+            if classify(table, low, high) != RELEASE:
+                raise Stop(f"After writing, the flash doesn't read back as release {RELEASE}.")
+        return kind, files
+    finally:
+        try:
+            reset_chip(esp, "hard-reset")
+        finally:
+            esp._port.close()
+
+
+def describe(kind: str) -> str:
+    return {"empty": "nothing, the flash is empty",
+            "as-sold": "the sketch a SuperMini is sold with",
+            "unknown": "something this script doesn't recognise"}.get(kind, f"this firmware, release {kind}")
+
+
+# --- talking to Tasmota over USB -----------------------------------------------
+class Console:
+    """The board's USB serial port, opened so that the board is not reset.
+
+    pyserial would set DTR and RTS as it opens, which an ESP32-C3 takes as a
+    reset. A plain open with HUPCL off leaves them alone.
+    """
+
+    def __init__(self, port: str, log, secret: str | None = None):
+        self.port, self.log, self.secret, self.fd, self.pending = port, log, secret, None, b""
+
+    def _open(self) -> bool:
+        try:
+            fd = os.open(self.port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        except OSError:
+            return False
+        attrs = termios.tcgetattr(fd)
+        attrs[0] = attrs[1] = attrs[3] = 0  # raw: no input, output or line processing
+        attrs[2] = (attrs[2] | termios.CLOCAL | termios.CREAD | termios.CS8) & ~termios.HUPCL
+        attrs[4] = attrs[5] = termios.B115200
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        self.fd = fd
+        return True
+
+    def close(self) -> None:
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+            self.fd = None
+
+    def lines(self, seconds: float):
+        """Yield the lines that arrive within `seconds`. The port may go away and come back."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            if self.fd is None and not self._open():
+                time.sleep(min(0.25, left))
+                continue
+            try:
+                ready, _, _ = select.select([self.fd], [], [], min(0.25, left))
+                chunk = os.read(self.fd, 4096) if ready else None
+            except BlockingIOError:
+                chunk = None
+            except OSError:
+                chunk = b""
+            if chunk == b"":  # the board restarted, or was unplugged
+                self.close()
+                self.pending = b""
+                time.sleep(min(0.25, left))
+                continue
+            if chunk:
+                self.pending += chunk
+                *whole, self.pending = self.pending.split(b"\n")
+                for raw in whole:
+                    line = raw.decode("utf-8", "replace").rstrip("\r")
+                    if self.secret and self.secret in line:
+                        line = WITHHELD
+                    self.log(line)
+                    yield line
+
+    def send(self, command: str) -> None:
+        end = time.monotonic() + 10
+        while self.fd is None and not self._open():
+            if time.monotonic() > end:
+                raise Stop("The board's USB port has gone away.")
+            time.sleep(0.25)
+        data = command.encode() + b"\n"
+        while data:
+            try:
+                data = data[os.write(self.fd, data):]
+            except BlockingIOError:
+                select.select([], [self.fd], [], 1)
+
+    def ask(self, command: str, key: str, seconds: float = 4.0, attempts: int = 3):
+        """Send a command that has no secret in it, and return the value Tasmota answers under `key`."""
+        for _ in range(attempts):
+            self.send(command)
+            for line in self.lines(seconds):
+                value = reply(line, key)
+                if value is not None:
+                    return value
+        raise Stop(f"The board didn't answer {command!r}.")
+
+
+def reply(line: str, key: str):
+    """The value under `key` if this log line is Tasmota's JSON answer with it, else None."""
+    if "RSL:" not in line or "{" not in line:
+        return None
+    try:
+        answer = json.loads(line[line.index("{"):])
+    except ValueError:
+        return None
+    for have, value in answer.items():
+        if have.lower() == key.lower():
+            return value
+    return None
+
+
+def read_settings(con: Console) -> dict[str, str]:
+    net = con.ask("Status 5", "StatusNET")
+    syslog = con.ask("SysLog", "SysLog")
+    if isinstance(syslog, dict):  # {"2": {"Active": "2"}}
+        syslog = next(iter(syslog), "")
+    return {
+        "version": con.ask("Status 2", "StatusFWR").get("Version", ""),
+        "hostname": net.get("Hostname", ""),
+        "ip": net.get("IPAddress", ""),
+        "mac": norm_mac(net.get("Mac", "")),
+        "ssid": str(con.ask("SSId1", "SSId1")),
+        "loghost": str(con.ask("LogHost", "LogHost")),
+        "logport": str(con.ask("LogPort", "LogPort")),
+        "syslog": str(syslog),
+        "conallow": str(con.ask("ConAllow", "ConAllow")),
+    }
+
+
+def joined(con: Console, seconds: float, required: bool) -> dict[str, str]:
+    """The settings, read once the board has an address or the time is up."""
+    end = time.monotonic() + seconds
+    while True:
+        have = read_settings(con)
+        if have["ip"] not in ("", "0.0.0.0"):
+            return have
+        if time.monotonic() > end:
+            if not required:
+                return have
+            raise Stop(f"The board hasn't joined the Wi-Fi after {seconds:.0f} seconds. Its settings were "
+                       "written; check the network name and password, and that the network is in range.")
+        for _ in con.lines(3):
+            pass
+
+
+def configure(port: str, site: dict[str, str], rejoin: bool, dry_run: bool, log) -> dict[str, str]:
+    """Join the Wi-Fi and point syslog at the site's server, changing only what differs."""
+    con = Console(port, log)
+    try:
+        # A board that has just been written takes a few seconds to start.
+        version = con.ask("Status 2", "StatusFWR", seconds=3, attempts=15).get("Version", "")
+        if not version.endswith("(uart)"):
+            raise Stop(f"The board answers as Tasmota {version!r}, which isn't this firmware.")
+        have = read_settings(con)
+        need_wifi = rejoin or have["ssid"] != site["ssid"]
+        need_log = (have["loghost"], have["logport"], have["syslog"]) != (site["loghost"], site["logport"], "2")
+        if dry_run:
+            print("Would " + ("join the Wi-Fi and set syslog" if need_wifi else
+                              "set syslog" if need_log else "change no setting"), flush=True)
+            return have if need_wifi else joined(con, 30, required=False)
+        log_commands = f"LogHost {site['loghost']}; LogPort {site['logport']}; SysLog 2"
+        if need_wifi:
+            con.secret = wifi_password(site["nm-connection"])
+            # Tasmota writes each command it is given into its log. Syslog goes
+            # off first, so that the line with the password stays on USB.
+            con.ask("SysLog 0", "SysLog")
+            con.send(f"Backlog0 SSID1 {site['ssid']}; Password3 {con.secret}; {log_commands}")
+            print("Sent the Wi-Fi and syslog settings; the board restarts to join", flush=True)
+            for line in con.lines(8):  # until it restarts
+                if "Info1" in line:
+                    break
+        elif need_log:
+            con.send(f"Backlog0 {log_commands}")
+            for _ in con.lines(3):
+                pass
+        have = joined(con, 90, required=True)
+        wrong = [key for key, want in (("ssid", site["ssid"]), ("loghost", site["loghost"]),
+                                       ("logport", site["logport"]), ("syslog", "2")) if have[key] != want]
+        if wrong:
+            raise Stop("The board didn't keep these settings: " + ", ".join(wrong))
+        return have
+    finally:
+        con.close()
+
+
+# --- one board, and the loop -----------------------------------------------------
+def wait_for(port: str, seconds: float) -> None:
+    end = time.monotonic() + seconds
+    while not os.path.exists(port):
+        if time.monotonic() > end:
+            raise Stop("The board didn't come back on USB after its restart.")
+        time.sleep(0.25)
+    time.sleep(1.0)
+
+
+def prepare(mac: str, port: str, site: dict[str, str], images: dict[str, bytes], args, listing: pathlib.Path) -> None:
+    print(f"\n=== Board {mac} at {datetime.datetime.now().astimezone().isoformat(timespec='seconds')}", flush=True)
+    kind, written = flash(port, mac, images, args.dry_run)
+    if args.dry_run:
+        print("Would write: " + (", ".join(written) if written else "nothing"), flush=True)
+        if kind not in OURS:
+            return  # nothing on it to ask about its settings
+    else:
+        print("Wrote and checked: " + (", ".join(written) if written else "nothing, it is up to date"), flush=True)
+    wait_for(port, 30)
+    show = print if args.verbose else (lambda line: None)
+    have = configure(port, site, args.rejoin, args.dry_run, show)
+    if have["mac"] and have["mac"] != mac:
+        raise Stop("The board reports another MAC than its USB name has.")
+    if have["conallow"].lower() != "none":
+        print(f"Note: this board already lets these connect to its console: {have['conallow']}. Left as it is.")
+    row = "\t".join((have["hostname"], mac, have["ip"], site["ssid"], f"{RELEASE if not args.dry_run else kind}"))
+    print("\nName\tMAC\tAddress\tWi-Fi\tFirmware\n" + row, flush=True)
+    if not args.dry_run:
+        with listing.open("a") as out:
+            out.write(datetime.datetime.now().astimezone().isoformat(timespec="seconds") + "\t" + row + "\n")
+        print(f"Added to {listing}", flush=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("site", type=pathlib.Path, help="the site's settings, config/<site>.txt")
+    parser.add_argument("--mac", type=norm_mac, help="work on this board, also if it is in the site's list already")
+    parser.add_argument("--once", action="store_true", help="stop after one board")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="say what would be done and write nothing. The board still restarts once")
+    parser.add_argument("--rejoin", action="store_true", help="send the Wi-Fi settings even if the name is already set")
+    parser.add_argument("--firmware", type=pathlib.Path,
+                        help=f"a folder with the release {RELEASE} images, instead of fetching the branch")
+    parser.add_argument("--verbose", action="store_true", help="show what the board prints (never the password)")
+    args = parser.parse_args()
+    try:
+        site = read_site(args.site)
+        listing = args.site.with_suffix(".boards.tsv")
+        images = load_images(args.firmware)
+        waiting = False
+        while True:
+            boards = connected()
+            mac = choose(boards, done_macs(listing), args.mac)
+            if mac is None:
+                if not waiting:
+                    print("\nWaiting for a board that isn't in " + str(listing) + " (Ctrl-C to finish)", flush=True)
+                    waiting = True
+                time.sleep(1)
+                continue
+            waiting = False
+            time.sleep(1.5)  # let a board that was just plugged in settle
+            prepare(mac, boards[mac], site, images, args, listing)
+            if args.once or args.mac or args.dry_run:
+                return 0
+            print("Unplug it and plug in the next one.", flush=True)
+    except Stop as stop:
+        print(f"\nSTOPPED: {stop}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("\nFinished.")
+        return 0
+    except Exception as error:
+        if not type(error).__module__.startswith(("esptool", "serial")):
+            raise
+        print(f"\nSTOPPED: the chip's loader failed: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
