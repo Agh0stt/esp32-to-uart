@@ -26,7 +26,12 @@ files are not changed.
 | `driver/xdrv_41_0_console_bridge.ino` | joins it to Tasmota: UART, settings, commands, web page |
 | `overlay/` | build settings, and the pins: GPIO3 *TCP Rx*, GPIO4 *TCP Tx* |
 
-A task of its own reads the UART into the buffer. Every client, and syslog,
+It always uses the ESP32-C3's UART1. Don't set up another serial device in Tasmota
+beside it.
+
+The driver opens the UART itself, on GPIO3 at 115200 8N1, before Tasmota starts:
+Tasmota alone would first wait up to 250 ms for a USB host and then read its
+settings. A task of its own reads the UART into the buffer. Every client, and syslog,
 reads from there at its own pace, so a stalled one can't hold up the rest.
 
 ## Commands
@@ -42,6 +47,7 @@ reads from there at its own pace, so a stalled one can't hold up the rest.
 | `ConName` | the adapter's host name | host name on those lines |
 | `ConBaud` | 115200 | speed |
 | `ConSerial` | 8N1 | data bits, parity, stop bits |
+| `ConFlow` | 0 | 1 uses [RTS and CTS](../docs/flow-control.md) on GPIO1 and GPIO0. Changing it restarts the adapter |
 | `ConBreak` | | send a serial break |
 | `ConStatus` | | counters and clients, as JSON |
 
@@ -51,13 +57,14 @@ reads from there at its own pace, so a stalled one can't hold up the rest.
 uv run firmware/build.py
 ```
 
-This fetches Tasmota at the release pinned in `build.py`, copies in `driver/`
+This fetches Tasmota at the release pinned in `build.py`, builds its recovery
+image, copies in `driver/`
 and `overlay/`, builds with pioarduino (the PlatformIO fork that Tasmota uses)
 and puts the images in `firmware/dist/`.
 
 ## Write it to a SuperMini
 
-Take the orange wire off first, if the Pi powers the adapter. Then, with the
+**Take the red wire off first**: USB and the Pi would feed each other. Then, with the
 board on USB, keep a copy of what is on it and write the full image:
 
 ```
@@ -90,4 +97,5 @@ things to look at on the bench:
 * **Flash writes.** Saving a setting stops the ESP32-C3 from reading its UART for
   a moment. Output arriving just then may be lost. `ConStatus` counts it as
   `Overruns`.
-* **How soon after power-on it listens.** `ConStatus` shows it as `StartMs`.
+* **How soon it listens.** `ConStatus` shows it as `PowerOnMs`, counted from
+  power-on, and `StartMs`, counted from when the application started.

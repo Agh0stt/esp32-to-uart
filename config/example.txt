@@ -28,9 +28,5 @@ ConSyslog 1
 # the host name on the console's messages: use the Pi's
 ConName examplepi
 
-# --- if the Pi powers the adapter ---
-# Tasmota takes seven quick power cycles as "forget all settings", and several
-# quick restarts as a boot loop to recover from. A Pi being switched on and off
-# must not trigger either.
-SetOption65 1
-SetOption36 0
+# --- flow control, needs two more wires: see docs/flow-control.md ---
+ConFlow 0

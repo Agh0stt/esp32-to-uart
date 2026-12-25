@@ -7,7 +7,9 @@
 #ifndef _USER_CONFIG_OVERRIDE_H_
 #define _USER_CONFIG_OVERRIDE_H_
 
+#ifndef FIRMWARE_SAFEBOOT               // Tasmota's recovery image stays as it is
 #define USE_CONSOLE_BRIDGE              // xdrv_41_0_console_bridge.ino
+#endif
 #ifndef USE_TCP_BRIDGE
 #define USE_TCP_BRIDGE                  // offers the "TCP Tx" and "TCP Rx" GPIO functions, which the bridge uses
 #endif
@@ -24,7 +26,12 @@
 #undef  APP_TIMEZONE
 #define APP_TIMEZONE        99          // use the TimeZone / TimeDst / TimeStd settings
 
+#undef  APP_DISABLE_POWERCYCLE
+#define APP_DISABLE_POWERCYCLE true     // SetOption65: seven quick power cycles would forget all settings,
+                                        // and the Pi is what switches the adapter's power
+
 // GPIO3 = TCP Rx (from the Pi's TXD), GPIO4 = TCP Tx (to the Pi's RXD).
+// Left as "User" on purpose: GPIO0 and GPIO1 for ConFlow, GPIO5 for a reset line.
 #undef  USER_TEMPLATE
 #define USER_TEMPLATE "{\"NAME\":\"ESP32 to UART\",\"GPIO\":[1,1,1,5504,5472,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1],\"FLAG\":0,\"BASE\":1}"
 #undef  MODULE

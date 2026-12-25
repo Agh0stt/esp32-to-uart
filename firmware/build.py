@@ -28,6 +28,10 @@ TASMOTA_REPO = "https://github.com/arendst/Tasmota.git"
 TASMOTA_TAG = "v16.1.0"
 TASMOTA_SHA = "bd5bd4dc1756d535a6bf105423d64cb9da8e1e8e"
 ENV = "tasmota32c3-uart"
+# Tasmota's small recovery image, which goes into the full flash image. Its
+# build would download the newest one, over plain HTTP; built here instead, it
+# comes from the same pinned source.
+SAFEBOOT = "tasmota32c3-safeboot"
 PIOARDUINO = "pioarduino==6.2.0"
 # The platform makes its own venv and installs the newest Python packages into
 # it. pioarduino 6.2.1 (2026-12-08) stopped bringing in colorama, which
@@ -76,11 +80,13 @@ def main() -> None:
     checkout()
     for src, dst in OVERLAY.items():
         shutil.copy2(os.path.join(HERE, src), os.path.join(TREE, dst))
-    out = os.path.join(TREE, ".pio", "build", ENV)
+    build = os.path.join(TREE, ".pio", "build")
+    out = os.path.join(build, ENV)
     if args.clean:
-        shutil.rmtree(out, ignore_errors=True)
+        shutil.rmtree(build, ignore_errors=True)
     os.environ.setdefault("UV_EXCLUDE_NEWER", EXCLUDE_NEWER)
-    run(["uv", "tool", "run", "--from", PIOARDUINO, "pio", "run", "-e", ENV], cwd=TREE)
+    for env in (SAFEBOOT, ENV):
+        run(["uv", "tool", "run", "--from", PIOARDUINO, "pio", "run", "-e", env], cwd=TREE)
 
     os.makedirs(DIST, exist_ok=True)
     info = {"tasmota": f"{TASMOTA_TAG} {TASMOTA_SHA}", "env": ENV, "sha256": {}}

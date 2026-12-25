@@ -22,7 +22,12 @@
 #ifndef CON_BUFFER_SIZE
 #define CON_BUFFER_SIZE         65536      // a power of two: how much console output is kept
 #endif
+#define CON_UART                UART_NUM_1
 #define CON_UART_BUFFER         4096       // 0.35 s at 115200, on top of the UART's own 128 bytes
+#define CON_TYPE_BUFFER         1024       // typed by clients, not sent yet
+#define CON_EARLY_RX_PIN        3          // listened to before the settings are read
+#define CON_CTS_PIN             0          // flow control, only used with ConFlow 1
+#define CON_RTS_PIN             1
 #define CON_PORT                4001
 #define CON_TASK_PRIORITY       5          // above Tasmota's loop (1), below WiFi
 #define CON_SYSLOG_HOLD_MS      1000       // after the first message, so that ARP can finish
@@ -30,7 +35,9 @@
 #define CON_SYSLOG_RETRY_MS     30000      // after the syslog host's name was not found
 #define CON_BREAK_MS            250
 
-#include <TasmotaSerial.h>
+#include <driver/gpio.h>
+#include <driver/uart.h>
+#include <esp_rtc_time.h>
 #include "console_core.h"
 
 struct {
@@ -42,21 +49,29 @@ struct {
   uint8_t  protocol;                       // 0 raw, 1 telnet
   uint8_t  replay;                         // 0 none, 1 what nobody has had yet, 2 all of the buffer
   uint8_t  syslog;
+  uint8_t  flow;                           // 1 RTS and CTS
   char     name[33];                       // host name in syslog, empty for Tasmota's own
   char     allow[97];
 } ConSettings;
 
 struct {
-  TasmotaSerial *serial = nullptr;
+  bool           on = false;               // the UART is open
+  bool           flow = false;             // RTS and CTS are in use
+  int            tx = -1;                  // -1: read only
+  uint32_t       baud = 115200;            // what the UART is set to now
+  uint8_t        config = 3;
+  QueueHandle_t  events = nullptr;
+  TaskHandle_t   task = nullptr;
   con_ring_t     ring;
   con_server_t   server;
   con_lines_t    lines;
-  volatile bool  hold = false;             // the task keeps its hands off the UART
   volatile uint32_t overrun = 0;           // times the UART was not emptied in time
   volatile uint32_t frame = 0;             // frame and parity errors: usually the wrong speed
+  volatile uint32_t brk = 0;               // breaks received: the Pi's TXD held low, such as while it has no power
   uint32_t       sent = 0;                 // bytes typed by clients
   bool           loaded = false;           // ConSettings is filled in
-  uint32_t       start_ms = 0;             // when the UART was opened
+  uint32_t       start_ms = 0;             // when the UART was opened, after the application started
+  uint32_t       power_ms = 0;             // the same after power-on, 0 if this start was a restart
   uint32_t       rejected = 0;             // already logged
   bool           reopen = true;
   int            udp = -1;
@@ -101,6 +116,7 @@ void ConSettingsLoad(bool erase) {
   ConSettings.protocol = root.getUInt(PSTR("Protocol"), ConSettings.protocol);
   ConSettings.replay = root.getUInt(PSTR("Replay"), ConSettings.replay);
   ConSettings.syslog = root.getUInt(PSTR("Syslog"), ConSettings.syslog);
+  ConSettings.flow = root.getUInt(PSTR("Flow"), ConSettings.flow);
   strlcpy(ConSettings.name, root.getStr(PSTR("Name"), ""), sizeof(ConSettings.name));
   strlcpy(ConSettings.allow, root.getStr(PSTR("Allow"), ""), sizeof(ConSettings.allow));
 }
@@ -111,9 +127,9 @@ void ConSettingsSave(void) {
   if (crc32 == ConSettings.crc32) { return; }
   ConSettings.crc32 = crc32;
   Response_P(PSTR("{\"" XDRV_41_KEY "\":{\"Crc\":%u,\"Baud\":%u,\"Port\":%u,\"Config\":%u,\"Write\":%u,\"Protocol\":%u,"
-                  "\"Replay\":%u,\"Syslog\":%u,\"Name\":\"%s\",\"Allow\":\"%s\"}}"),
+                  "\"Replay\":%u,\"Syslog\":%u,\"Flow\":%u,\"Name\":\"%s\",\"Allow\":\"%s\"}}"),
              ConSettings.crc32, ConSettings.baud, ConSettings.port, ConSettings.config, ConSettings.write, ConSettings.protocol,
-             ConSettings.replay, ConSettings.syslog, ConSettings.name, ConSettings.allow);
+             ConSettings.replay, ConSettings.syslog, ConSettings.flow, ConSettings.name, ConSettings.allow);
   if (!UfsJsonSettingsWrite(ResponseData())) {
     AddLog(LOG_LEVEL_ERROR, PSTR("CON: Could not save the settings"));
   }
@@ -126,82 +142,131 @@ void ConSettingsSave(void) {
 void ConTask(void *arg) {
   static uint8_t data[CON_WRITE_MAX];
   for (;;) {
-    size_t n = 0;
-    if (!Con.hold && Con.serial->available() > 0) {
-      n = Con.serial->read(data, sizeof(data));
-      if (n > sizeof(data)) { n = 0; }     // -1: nothing there after all
-      if (n) { con_ring_write(&Con.ring, data, n, millis()); }
+    int n = uart_read_bytes(CON_UART, data, sizeof(data), pdMS_TO_TICKS(5));
+    if (n > 0) { con_ring_write(&Con.ring, data, n, millis()); }
+    uart_event_t event;
+    while (xQueueReceive(Con.events, &event, 0)) {
+      if (UART_FIFO_OVF == event.type || UART_BUFFER_FULL == event.type) { Con.overrun = Con.overrun + 1; }
+      else if (UART_FRAME_ERR == event.type || UART_PARITY_ERR == event.type) { Con.frame = Con.frame + 1; }
+      else if (UART_BREAK == event.type) { Con.brk = Con.brk + 1; }
     }
-    if (n < sizeof(data)) { vTaskDelay(pdMS_TO_TICKS(5)); }
+    if (n < 0) { vTaskDelay(pdMS_TO_TICKS(5)); }
   }
 }
 
-bool ConUartBegin(void) {
-  Con.hold = true;
-  delay(20);                               // let the task finish what it was doing
-  bool ok = Con.serial->begin(ConSettings.baud, ConvertSerialConfig(ConSettings.config));
-  if (ok) {
-    // The UART holds 128 bytes. Tasmota has it ask for attention at 120, which leaves
-    // 0.7 ms at 115200 before the next byte is lost. Ask at 64 instead.
-    uart_set_rx_full_threshold((uart_port_t)Con.serial->getUart(), 64);
+// Arduino calls this before setup(). An adapter powered by the Pi starts when the Pi does, and
+// Tasmota first waits up to 250 ms for a USB host and then reads its settings. So start listening
+// here, with the usual pin and speed, and let ConInit() put right what the settings say.
+extern "C" void initVariant(void) {
+  uint32_t size = CON_BUFFER_SIZE;
+  uint8_t *buf;
+  while (!(buf = (uint8_t*)malloc(size)) && size > 8192) { size /= 2; }
+  if (!buf) { return; }
+  con_ring_init(&Con.ring, buf, size);
+
+  uart_config_t config = {};
+  config.baud_rate = Con.baud;
+  config.data_bits = UART_DATA_8_BITS;
+  config.parity = UART_PARITY_DISABLE;
+  config.stop_bits = UART_STOP_BITS_1;
+  config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+  config.source_clk = UART_SCLK_DEFAULT;
+  Con.on = ESP_OK == uart_driver_install(CON_UART, CON_UART_BUFFER, CON_TYPE_BUFFER, 16, &Con.events, 0) &&
+           ESP_OK == uart_param_config(CON_UART, &config) &&
+           ESP_OK == uart_set_pin(CON_UART, UART_PIN_NO_CHANGE, CON_EARLY_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+  if (!Con.on) { return; }
+  // The UART holds 128 bytes. By default it asks for attention at 120, which leaves
+  // 0.7 ms at 115200 before the next byte is lost. Ask at 64 instead.
+  uart_set_rx_full_threshold(CON_UART, 64);
+  Con.start_ms = millis();
+  if (ESP_RST_POWERON == esp_reset_reason()) { Con.power_ms = esp_rtc_get_time_us() / 1000; }
+  xTaskCreate(ConTask, "console", 3072, nullptr, CON_TASK_PRIORITY, &Con.task);
+}
+
+void ConUartEnd(void) {
+  if (Con.task) { vTaskDelete(Con.task); }
+  if (uart_is_driver_installed(CON_UART)) { uart_driver_delete(CON_UART); }
+  gpio_reset_pin((gpio_num_t)CON_EARLY_RX_PIN);
+  free(Con.ring.buf);
+  Con.ring.buf = nullptr;
+  Con.task = nullptr;
+  Con.on = false;
+}
+
+void ConUartSpeed(void) {                  // only touch what changes: the Pi may be talking
+  if (Con.baud != ConSettings.baud) {
+    uart_set_baudrate(CON_UART, ConSettings.baud);
+    Con.baud = ConSettings.baud;
   }
-  Con.hold = false;
-  return ok;
+  if (Con.config != ConSettings.config) {
+    uint32_t config = ConvertSerialConfig(ConSettings.config);
+    uart_set_word_length(CON_UART, (uart_word_length_t)((config >> 2) & 3));
+    uart_set_parity(CON_UART, (uart_parity_t)(config & 3));
+    uart_set_stop_bits(CON_UART, (uart_stop_bits_t)((config >> 4) & 3));
+    Con.config = ConSettings.config;
+  }
+}
+
+bool ConFlowPinsFree(void) {
+  return !TasmotaGlobal.gpio_pin[CON_CTS_PIN] && !TasmotaGlobal.gpio_pin[CON_RTS_PIN];
+}
+
+void ConFlowBegin(void) {
+  if (!ConSettings.flow) { return; }
+  if (!ConFlowPinsFree()) {
+    AddLog(LOG_LEVEL_ERROR, PSTR("CON: No flow control, GPIO%d or GPIO%d is in use"), CON_CTS_PIN, CON_RTS_PIN);
+    return;
+  }
+  uart_set_pin(CON_UART, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, CON_RTS_PIN, CON_CTS_PIN);
+  // Low means "go ahead". With the wire missing, or a Pi that does not drive it, that is what it should read.
+  gpio_set_pull_mode((gpio_num_t)CON_CTS_PIN, GPIO_PULLDOWN_ONLY);
+  // The UART asks the Pi to wait by itself when 100 of its 128 bytes are full. That only happens when
+  // nothing empties it, as during a flash write. The buffer behind it never says no: it drops the oldest.
+  Con.flow = ESP_OK == uart_set_hw_flow_ctrl(CON_UART, UART_HW_FLOWCTRL_CTS_RTS, 100);
 }
 
 size_t ConRoom(void *ctx) {
-  int room = Con.serial->getesp32hws()->availableForWrite();
-  return room > 0 ? room : 0;
+  size_t room = 0;
+  uart_get_tx_buffer_free_size(CON_UART, &room);
+  return room;
 }
 
 void ConType(void *ctx, const uint8_t *data, size_t len) {
-  Con.serial->getesp32hws()->write(data, len);
+  uart_write_bytes(CON_UART, data, len);
   Con.sent += len;
 }
 
 void ConBreak(void *ctx) {
-  uart_port_t uart = (uart_port_t)Con.serial->getUart();
-  Con.serial->getesp32hws()->flush();      // finish what is being sent
-  uart_set_line_inverse(uart, UART_SIGNAL_TXD_INV);
+  uart_wait_tx_done(CON_UART, pdMS_TO_TICKS(100));  // finish what is being sent
+  uart_set_line_inverse(CON_UART, UART_SIGNAL_TXD_INV);
   delay(CON_BREAK_MS);
-  uart_set_line_inverse(uart, UART_SIGNAL_INV_DISABLE);
+  uart_set_line_inverse(CON_UART, UART_SIGNAL_INV_DISABLE);
   AddLog(LOG_LEVEL_INFO, PSTR("CON: Break sent"));
 }
 
 void ConInit(void) {
   ConSettingsLoad(false);
-  if (!PinUsed(GPIO_TCP_RX)) { return; }
-
-  uint32_t size = CON_BUFFER_SIZE;
-  uint8_t *buf;
-  while (!(buf = (uint8_t*)malloc(size)) && size > 8192) { size /= 2; }
-  if (!buf) {
-    AddLog(LOG_LEVEL_ERROR, PSTR("CON: No memory for the buffer"));
+  if (!PinUsed(GPIO_TCP_RX)) {
+    ConUartEnd();
     return;
   }
-  con_ring_init(&Con.ring, buf, size);
+  if (!Con.on) {
+    AddLog(LOG_LEVEL_ERROR, PSTR("CON: Could not open the UART"));
+    ConUartEnd();
+    return;
+  }
   con_server_init(&Con.server, &Con.ring);
 
-  int tx = ConSettings.write && PinUsed(GPIO_TCP_TX) ? Pin(GPIO_TCP_TX) : -1;
-  Con.serial = new TasmotaSerial(Pin(GPIO_TCP_RX), tx, 1, 0, CON_UART_BUFFER);
-  if (!ConUartBegin()) {
-    AddLog(LOG_LEVEL_ERROR, PSTR("CON: Could not open the UART"));
-    delete Con.serial;
-    Con.serial = nullptr;
-    free(buf);
-    return;
-  }
-  Con.serial->getesp32hws()->onReceiveError([](hardwareSerial_error_t e) {
-    if (UART_FIFO_OVF_ERROR == e || UART_BUFFER_FULL_ERROR == e) { Con.overrun = Con.overrun + 1; }
-    else if (UART_FRAME_ERROR == e || UART_PARITY_ERROR == e) { Con.frame = Con.frame + 1; }
-  });
-  if (Con.serial->hardwareSerial()) { ClaimSerial(); }
-  Con.start_ms = millis();
-  xTaskCreate(ConTask, "console", 3072, nullptr, CON_TASK_PRIORITY, nullptr);
+  ConUartSpeed();
+  if (ConSettings.write && PinUsed(GPIO_TCP_TX)) { Con.tx = Pin(GPIO_TCP_TX); }
+  int rx = Pin(GPIO_TCP_RX);
+  uart_set_pin(CON_UART, Con.tx, CON_EARLY_RX_PIN == rx ? UART_PIN_NO_CHANGE : rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+  ConFlowBegin();
 
-  AddLog(LOG_LEVEL_INFO, PSTR("CON: UART%d %u %s, buffer %u kB, listening since %u ms after start%s"),
-         Con.serial->getUart(), ConSettings.baud, GetSerialConfig(ConSettings.config).c_str(), size / 1024, Con.start_ms,
-         tx < 0 ? PSTR(", read only") : "");
+  AddLog(LOG_LEVEL_INFO, PSTR("CON: UART%d %u %s, buffer %u kB, listening since %u ms after %s, %u bytes so far%s%s"),
+         CON_UART, ConSettings.baud, GetSerialConfig(ConSettings.config).c_str(), Con.ring.size / 1024,
+         Con.power_ms ? Con.power_ms : Con.start_ms, Con.power_ms ? PSTR("power-on") : PSTR("start"), con_load(&Con.ring.head),
+         Con.tx < 0 ? PSTR(", read only") : "", Con.flow ? PSTR(", flow control") : "");
 }
 
 /*********************************************************************************************\
@@ -214,7 +279,7 @@ void ConServerLoop(void) {
     con_server_t *s = &Con.server;
     con_server_close(s);
     s->allow_n = max(con_allow_parse(ConSettings.allow, s->allow, CON_NETS), 0);
-    s->write_ok = ConSettings.write && PinUsed(GPIO_TCP_TX);
+    s->write_ok = Con.tx >= 0;
     s->telnet = ConSettings.protocol;
     s->replay = ConSettings.replay;
     s->room = ConRoom;
@@ -317,11 +382,11 @@ void ConLoop(void) {
 \*********************************************************************************************/
 
 const char kConCommands[] PROGMEM = "Con|"  // Prefix
-  "Port|Allow|Write|Protocol|Replay|Syslog|Name|Baud|Serial|Break|Status";
+  "Port|Allow|Write|Protocol|Replay|Syslog|Name|Baud|Serial|Flow|Break|Status";
 
 void (* const ConCommand[])(void) PROGMEM = {
   &CmndConPort, &CmndConAllow, &CmndConWrite, &CmndConProtocol, &CmndConReplay, &CmndConSyslog, &CmndConName,
-  &CmndConBaud, &CmndConSerial, &CmndConBreak, &CmndConStatus };
+  &CmndConBaud, &CmndConSerial, &CmndConFlow, &CmndConBreak, &CmndConStatus };
 
 void CmndConPort(void) {
   if (XdrvMailbox.data_len && XdrvMailbox.payload >= 0 && XdrvMailbox.payload <= 65535) {
@@ -390,7 +455,7 @@ void CmndConName(void) {
 void CmndConBaud(void) {
   if (XdrvMailbox.payload >= 300 && XdrvMailbox.payload <= 5000000) {
     ConSettings.baud = XdrvMailbox.payload;
-    if (Con.serial) { ConUartBegin(); }
+    if (Con.on) { ConUartSpeed(); }
   }
   ResponseCmndNumber(ConSettings.baud);
 }
@@ -403,13 +468,23 @@ void CmndConSerial(void) {
       return;
     }
     ConSettings.config = config;
-    if (Con.serial) { ConUartBegin(); }
+    if (Con.on) { ConUartSpeed(); }
   }
   ResponseCmndChar(GetSerialConfig(ConSettings.config).c_str());
 }
 
+void CmndConFlow(void) {
+  uint8_t was = ConSettings.flow;
+  if ('1' == XdrvMailbox.data[0] && !ConFlowPinsFree() && !Con.flow) {
+    ResponseCmndError();
+    return;
+  }
+  ConCmndSmall(&ConSettings.flow, 1);
+  if (was != ConSettings.flow) { TasmotaGlobal.restart_flag = 2; }  // the pins are set up at start
+}
+
 void CmndConBreak(void) {
-  if (!Con.serial || !ConSettings.write) {
+  if (Con.tx < 0) {
     ResponseCmndError();
     return;
   }
@@ -418,9 +493,9 @@ void CmndConBreak(void) {
 }
 
 void ConResponseStatus(void) {
-  ResponseAppend_P(PSTR("{\"Rx\":%u,\"Tx\":%u,\"Overruns\":%u,\"FrameErrors\":%u,\"Buffer\":%u,\"StartMs\":%u,\"Refused\":%u,"
+  ResponseAppend_P(PSTR("{\"Rx\":%u,\"Tx\":%u,\"Overruns\":%u,\"FrameErrors\":%u,\"Breaks\":%u,\"Flow\":%u,\"Buffer\":%u,\"StartMs\":%u,\"PowerOnMs\":%u,\"Refused\":%u,"
                         "\"Syslog\":{\"Lines\":%u,\"Waiting\":%u,\"Lost\":%u},\"Clients\":["),
-                   Con.ring.head, Con.sent, Con.overrun, Con.frame, Con.ring.size, Con.start_ms, Con.server.rejected,
+                   Con.ring.head, Con.sent, Con.overrun, Con.frame, Con.brk, Con.flow, Con.ring.size, Con.start_ms, Con.power_ms, Con.server.rejected,
                    Con.syslog_lines, con_lines_waiting(&Con.ring, &Con.lines), Con.lines.lost);
   bool more = false;
   for (uint32_t i = 0; i < CON_CLIENTS; i++) {
@@ -432,7 +507,7 @@ void ConResponseStatus(void) {
 }
 
 void CmndConStatus(void) {
-  if (!Con.serial) {
+  if (!Con.on) {
     ResponseCmndError();
     return;
   }
@@ -470,10 +545,10 @@ bool Xdrv41(uint32_t function) {
       result = DecodeCommand(kConCommands, ConCommand);
       break;
     case FUNC_ACTIVE:
-      result = Con.serial != nullptr;
+      result = Con.on;
       break;
     default:
-      if (!Con.serial) { break; }
+      if (!Con.on) { break; }
       switch (function) {
         case FUNC_LOOP:
         case FUNC_SLEEP_LOOP:
