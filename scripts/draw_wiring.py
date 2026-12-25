@@ -16,7 +16,8 @@ The output is the same every time; CI checks that it matches what is committed.
 Both boards are drawn here, to one scale, from above. The SuperMini's size and
 pin order are the ones esp32-to-gps uses. On the Pi, the board outline and the
 40-pin header are to scale; the other parts are
-there to show which way round the board is.
+there to show which way round the board is. The right edges of the two boards line
+up in every drawing. Warnings and explanations belong in the docs, not in here.
 
 The wire colours are the ones on Raspberry Pi's own debug cable: yellow is what
 the Pi sends, orange is what it receives, black is ground.
@@ -28,7 +29,8 @@ from xml.sax.saxutils import escape
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "images"
 S = 13.0  # px per mm
-W = 1500
+PX, GAP = 110.0, 60.0  # left edge of every Pi; how far outside the boards a wire goes round
+PLATE = 350.0  # width of the label on a wire
 PITCH = 2.54
 INK, GREY, OFF = "#1a1a2e", "#5a606a", "#9aa0a6"
 
@@ -44,19 +46,19 @@ WIRES = {
 }
 # signal: (SuperMini pad, Pi pin, wording on the wire)
 JOIN = {
-    "RX": ("3", 8, "Pi pin 8 (TXD)  \u2192  GPIO3 (RX)"),
-    "TX": ("4", 10, "Pi pin 10 (RXD)  \u2190  GPIO4 (TX)"),
-    "GND": ("G", 6, "Pi pin 6 (ground)  \u2014  G"),
-    "5V": ("5V", 2, "Pi pin 2 (5 V)  \u2192  5V"),
-    "CTS": ("0", 11, "Pi pin 11 (RTS)  \u2192  GPIO0 (CTS)"),
-    "RTS": ("1", 36, "Pi pin 36 (CTS)  \u2190  GPIO1 (RTS)"),
+    "RX": ("3", 8, "pin 8 TXD  \u2192  GPIO3 RX"),
+    "TX": ("4", 10, "pin 10 RXD  \u2190  GPIO4 TX"),
+    "GND": ("G", 6, "pin 6 (ground)  \u2014  G"),
+    "5V": ("5V", 2, "pin 2 (5 V)  \u2192  5V"),
+    "CTS": ("0", 11, "pin 11 RTS  \u2192  GPIO0 CTS"),
+    "RTS": ("1", 36, "pin 36 CTS  \u2190  GPIO1 RTS"),
 }
 # The same on a Raspberry Pi 5: pins of its UART connector, and pin 2 of the header.
 JOIN5 = {
-    "RX": ("3", 3, "J16 pin 3 (TX)  \u2192  GPIO3 (RX)"),
-    "TX": ("4", 1, "J16 pin 1 (RX)  \u2190  GPIO4 (TX)"),
+    "RX": ("3", 3, "J16 pin 3 TX  \u2192  GPIO3 RX"),
+    "TX": ("4", 1, "J16 pin 1 RX  \u2190  GPIO4 TX"),
     "GND": ("G", 2, "J16 pin 2 (ground)  \u2014  G"),
-    "5V": ("5V", 2, "GPIO header pin 2 (5 V)  \u2192  5V"),
+    "5V": ("5V", 2, "header pin 2 (5 V)  \u2192  5V"),
 }
 # The SuperMini, USB-C to the right, chip side up: pads from left to right.
 NEAR = ["0", "1", "2", "3", "4", "3V3", "G", "5V"]
@@ -75,8 +77,8 @@ RESET = {
     "5": [("J2", 18.66, 54.2, True), ("GND", 21.2, 54.2, False)],
 }
 RESET_TEXT = {
-    "3B+": "J2, hole marked RUN  \u2190  GPIO5",
-    "4": "J2, hole marked RUN  \u2190  GPIO5",
+    "3B+": "J2 RUN  \u2190  GPIO5",
+    "4": "J2 RUN  \u2190  GPIO5",
     "Zero": "RUN  \u2190  GPIO5",
 }
 
@@ -177,7 +179,6 @@ def draw_pi(v: Svg, ox: float, oy: float, used: set[int], model: str = "4") -> d
     v.text(pins[39][0], hy + 2 * PITCH * S + 24, "39", 20, 700, "#fff", "middle")
     tx, ty = (43.0, 14.5) if zero else (32.5, 39.5)
     v.text(ox + tx * S, oy + ty * S, "Zero W or Zero 2 W" if zero else f"Raspberry Pi {model}", 28 if zero else 30, 700, "#fff", "middle")
-    v.text(ox + tx * S, oy + (ty + 2.7) * S, "seen from above", 22, 400, "#fff", "middle")
     for i, (name, x, y, square) in enumerate(RESET[model]):
         x, y = ox + x * S, oy + y * S
         if square:
@@ -192,42 +193,36 @@ def draw_pi(v: Svg, ox: float, oy: float, used: set[int], model: str = "4") -> d
     return pins
 
 
-def plate(v: Svg, x: float, y: float, sig: str, join: dict = JOIN, width: float = 520) -> None:
+def plate(v: Svg, x: float, y: float, sig: str, text: str, width: float = PLATE) -> None:
     name, fill, ink = WIRES[sig]
     v.rect(x, y - 20, width, 40, "#fff", INK, 2.2, 7)
-    v.rect(x + 1.5, y - 18.5, 88, 37, fill, "none", 0, 6)
-    v.text(x + 45, y + 7.5, name, 21, 700, ink, "middle")
-    v.text(x + 104, y + 8, join[sig][2], 23, 600)
+    v.rect(x + 1.5, y - 18.5, 80, 37, fill, "none", 0, 6)
+    v.text(x + 41, y + 7, name, 20, 700, ink, "middle")
+    v.text(x + 92, y + 7.5, text, 20, 600)
 
 
-def note(v: Svg, y: float, title: str, lines: list[str], width: int) -> float:
-    h = 62 + len(lines) * 35
-    v.rect(60, y, width - 120, h, "#f6f6f4", "#c9c9c4", 2, 10)
-    v.text(84, y + 42, title, 26, 700)
-    for i, line in enumerate(lines):
-        v.text(84, y + 79 + i * 35, line, 24)
-    return y + h
+def end(v: Svg, at: tuple[float, float], sig: str, pin: int = 0) -> None:
+    """The end of a wire: a dot on a pad, or a pin with its number."""
+    _, fill, ink = WIRES[sig]
+    v.circle(*at, 15.5 if pin else 12.5, fill, INK, 2.2)
+    if pin:
+        v.text(at[0], at[1] + 6.5, str(pin), 18, 700, ink, "middle")
 
 
-def draw(name: str, title: str, sub: str, wires: list[str], esp_note: list[str], notes: tuple[str, list[str]], model: str = "4") -> None:
+def draw(name: str, title: str, model: str) -> None:
     v = Svg()
-    v.text(60, 66, title, 42, 700)
-    v.text(60, 106, sub, 25, 400, GREY)
-    lanes = [s for s in wires if s != "RST"]
+    v.text(PX, 66, title, 42, 700)
+    lanes = ["5V", "GND", "RX", "TX", "CTS", "RTS"]
     left = model == "4"  # its RUN hole is on the left, so that wire goes round the other side
-    width = W + 460
-    ex, ey = width - 520.0, 200.0
-    lane0 = ey + ESP_H * S + 66
-    n = len(lanes) + (0 if left else 1)
-    px, py = 190.0, lane0 + (n - 1) * 56 + 74
+    right = PX + PI_SIZE[model][0] * S
+    ex, ey, step = right - ESP_L * S, 196.0, 52
+    lane0 = ey + ESP_H * S + 58
+    py = lane0 + (len(lanes) - (1 if left else 0)) * step + 66
     pads = draw_esp(v, ex, ey, {JOIN[s][0] for s in lanes} | {"5"})
-    v.text(ex - 30, ey + 50, "ESP32-C3 SuperMini", 30, 700, INK, "end")
-    v.text(ex - 30, ey + 84, "chip side up, USB-C to the right", 23, 400, GREY, "end")
-    for i, line in enumerate(esp_note):
-        v.text(ex - 30, ey + 138 + i * 33, line, 24, 600 if i == 0 else 400, "#b3261e" if i == 0 else INK, "end")
-    pins = draw_pi(v, px, py, {JOIN[s][1] for s in lanes}, model)
+    v.text(ex - 30, ey + ESP_H * S / 2 + 10, "ESP32-C3 SuperMini", 30, 700, INK, "end")
+    pins = draw_pi(v, PX, py, {JOIN[s][1] for s in lanes}, model)
     for i, sig in enumerate(lanes):
-        y = lane0 + i * 56
+        y = lane0 + i * step
         (x0, y0), (x1, y1) = pads[JOIN[sig][0]], pins[JOIN[sig][1]]
         if JOIN[sig][1] % 2:  # an inner pin: come down between two outer ones
             xb = x1 + PITCH / 2 * S
@@ -235,122 +230,83 @@ def draw(name: str, title: str, sub: str, wires: list[str], esp_note: list[str],
         else:
             v.wire([(x0, y0), (x0, y), (x1, y), (x1, y1)], WIRES[sig][1])
     (x0, y0), (_, rx, ry, _) = pads["5"], RESET[model][0]
-    rx, ry = px + rx * S, py + ry * S
+    rx, ry, top = PX + rx * S, py + ry * S, ey - 44
     if left:
-        ly, side = ey - 46, px - 90
-        pts = [(x0, y0), (x0, ly), (side, ly), (side, ry), (rx, ry)]
+        pts = [(x0, y0), (x0, top), (PX - GAP, top), (PX - GAP, ry), (rx, ry)]
     else:
-        ly, side, down = lane0 + len(lanes) * 56, ex + ESP_L * S + 60, px + 59.6 * S
-        pts = [(x0, y0), (x0, ey - 30), (side, ey - 30), (side, ly), (down, ly), (down, ry), (rx, ry)]
+        ly, side, down = lane0 + len(lanes) * step, right + GAP, PX + 59.6 * S
+        pts = [(x0, y0), (x0, top), (side, top), (side, ly), (down, ly), (down, ry), (rx, ry)]
     v.wire(pts, WIRES["RST"][1])
-    plate(v, 480 if left else down + 80, ly, "RST", {"RST": ("5", 0, RESET_TEXT[model])})
-    v.circle(x0, y0, 12.5, "#fff", INK, 2.2)
-    v.circle(rx, ry, 12.5, "#fff", INK, 2.2)
+    plate(v, right - PLATE, top, "RST", RESET_TEXT[model])
+    end(v, (x0, y0), "RST")
+    end(v, (rx, ry), "RST")
     for i, sig in enumerate(lanes):
-        y = lane0 + i * 56
-        plate(v, 890 if sig == "RTS" else 510, y, sig)
-        (x0, y0), (x1, y1) = pads[JOIN[sig][0]], pins[JOIN[sig][1]]
-        _, fill, ink = WIRES[sig]
-        v.circle(x0, y0, 12.5, fill, INK, 2.2)
-        v.circle(x1, y1, 15.5, fill, INK, 2.2)
-        v.text(x1, y1 + 6.5, str(JOIN[sig][1]), 18, 700, ink, "middle")
-    finish(v, name, title, note(v, py + PI_SIZE[model][1] * S + 50, *notes, width), width, "; ".join(f"{WIRES[s][0]} wire, {JOIN[s][2] if s in JOIN else RESET_TEXT[model]}" for s in wires))
+        # Clear of every other wire: right of the ones that go down to pins 8, 10 and 11.
+        plate(v, PX + {"CTS": 258, "RTS": 305 if model == "Zero" else 340}.get(sig, 224), lane0 + i * step, sig, JOIN[sig][2])
+        end(v, pads[JOIN[sig][0]], sig)
+        end(v, pins[JOIN[sig][1]], sig, JOIN[sig][1])
+    finish(v, name, title, py + PI_SIZE[model][1] * S + 60, right + GAP + 50,
+           [f"{WIRES[s][0]} wire, {JOIN[s][2]}" for s in lanes] + [f"white wire, {RESET_TEXT[model]}"])
 
 
-def draw_pi5(name: str, title: str, sub: str, esp_note: list[str], notes: tuple[str, list[str]]) -> None:
+def draw_pi5(name: str, title: str) -> None:
     v = Svg()
-    v.text(60, 66, title, 42, 700)
-    v.text(60, 106, sub, 25, 400, GREY)
-    px, py = 190.0, 200.0
-    pins = draw_pi(v, px, py, {2}, "5")
+    v.text(PX, 66, title, 42, 700)
+    py = 160.0
+    right = PX + PI_SIZE["5"][0] * S
+    pins = draw_pi(v, PX, py, {2}, "5")
     # The connector is 5 mm wide, so show it again, four times the size.
-    k, cx, cy = 4 * S, px + 32.5 * S, py + PI_SIZE["5"][1] * S + 70
+    k, cx, cy = 4 * S, PX + 32.5 * S, py + PI_SIZE["5"][1] * S + 70
     for a, b in ((30.0, -2.5), (35.0, 2.5)):
-        v.path([(px + a * S, py + 54.5 * S), (cx + b * k, cy)], GREY, 2)
+        v.path([(PX + a * S, py + 54.5 * S), (cx + b * k, cy)], GREY, 2)
     v.rect(cx - 2.5 * k, cy, 5 * k, 2.4 * k, "#f3ead2", INK, 2.5, 6)
     v.rect(cx - 1.9 * k, cy + 0.35 * k, 3.8 * k, 1.7 * k, "#fffaf0", INK, 1.5, 3)
-    v.text(cx + 2.5 * k + 24, cy + 50, "J16, the UART connector, enlarged", 25, 700)
-    v.text(cx + 2.5 * k + 24, cy + 84, "JST-SH, 3 pins, 1 mm apart. The plug only goes in one way.", 22, 400, GREY)
-    jack = {3: (cx - k, cy + 1.2 * k), 2: (cx, cy + 1.2 * k), 1: (cx + k, cy + 1.2 * k)}
-    lanes = ["RX", "TX", "GND", "5V"]
-    lane0 = cy + 2.4 * k + 60
-    ex, ey = W - 368.0, lane0 + 3 * 56 + 66
+    v.text(cx + 2.5 * k + 24, cy + 1.2 * k + 9, "J16 (UART)", 26, 700)
+    jack = {n: (cx + (2 - n) * k, cy + 1.2 * k) for n in (1, 2, 3)}
+    lanes, step = ["TX", "GND", "RX", "5V"], 52
+    lane0 = cy + 2.4 * k + 52
+    ex, ey = right - ESP_L * S, lane0 + 3 * step + 62
     pads = draw_esp(v, ex, ey, {JOIN5[s][0] for s in lanes} | {"5"}, True)
-    v.text(ex - 50, ey + 60, "ESP32-C3 SuperMini", 30, 700, INK, "end")
-    v.text(ex - 50, ey + 94, "chip side up, USB-C to the left", 23, 400, GREY, "end")
-    for i, line in enumerate(esp_note):
-        v.text(ex - 50, ey + 148 + i * 33, line, 24, 600 if i == 0 else 400, "#b3261e" if i == 0 else INK, "end")
+    v.text(ex - 50, ey + ESP_H * S / 2 + 10, "ESP32-C3 SuperMini", 30, 700, INK, "end")
     for i, sig in enumerate(lanes):
-        y = lane0 + i * 56
+        y = lane0 + i * step
         x1, y1 = pads[JOIN5[sig][0]]
         if sig == "5V":
-            (x0, y0), side = pins[2], px - 80
+            (x0, y0), side = pins[2], PX - GAP
             pts = [(x0, y0), (x0, py - 34), (side, py - 34), (side, y), (x1, y), (x1, y1)]
         else:
             x0, y0 = jack[JOIN5[sig][1]]
             pts = [(x0, y0), (x0, y), (x1, y), (x1, y1)]
         v.wire(pts, WIRES[sig][1])
     _, jx, jy, _ = RESET["5"][0]
-    jx, jy, ly = px + jx * S, py + jy * S, ey + ESP_H * S + 60
+    jx, jy, ly = PX + jx * S, py + jy * S, ey + ESP_H * S + 52
     x5, y5 = pads["5"]
     v.wire([(x5, y5), (x5, ly), (jx, ly), (jx, jy)], "#fff")
-    v.circle(x5, y5, 12.5, "#fff", INK, 2.2)
-    v.circle(jx, jy, 12.5, "#fff", INK, 2.2)
-    plate(v, 690, ly, "RST", {"RST": ("5", 0, "J2, square hole  \u2190  GPIO5")}, 448)
+    end(v, (x5, y5), "RST")
+    end(v, (jx, jy), "RST")
+    plate(v, PX + 446, ly, "RST", "J2 square hole  \u2190  GPIO5", 366)
     v.text(jx - 12, py + PI_SIZE["5"][1] * S + 30, "J2", 22, 700, INK, "end")
     for i, sig in enumerate(lanes):
-        plate(v, 690, lane0 + i * 56, sig, JOIN5, 448)
-        _, fill, ink = WIRES[sig]
-        v.circle(*pads[JOIN5[sig][0]], 12.5, fill, INK, 2.2)
-        x, y = pins[2] if sig == "5V" else jack[JOIN5[sig][1]]
-        v.circle(x, y, 15.5, fill, INK, 2.2)
-        v.text(x, y + 6.5, str(JOIN5[sig][1]), 18, 700, ink, "middle")
-    finish(v, name, title, note(v, ey + ESP_H * S + 130, *notes, W), W, "; ".join([f"{WIRES[s][0]} wire, {JOIN5[s][2]}" for s in lanes] + ["white wire, J2 square hole to GPIO5"]))
+        plate(v, PX + 446, lane0 + i * step, sig, JOIN5[sig][2], 366)
+        end(v, pads[JOIN5[sig][0]], sig)
+        end(v, pins[2] if sig == "5V" else jack[JOIN5[sig][1]], sig, JOIN5[sig][1])
+    finish(v, name, title, ly + 60, right + GAP + 50, [f"{WIRES[s][0]} wire, {JOIN5[s][2]}" for s in lanes] + ["white wire, J2 square hole to GPIO5"])
 
 
-def finish(v: Svg, name: str, title: str, y: float, width: int, wires: str) -> None:
-    v.text(60, y + 38, "Drawn for github.com/mithro/esp32-to-uart. Not tested on hardware yet.", 22, 400, GREY)
-    h = round(y + 64)
-    label = title + ": " + wires
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {h}" width="{width}" height="{h}" font-family="Inter, Helvetica, Arial, sans-serif" '
-           f'role="img" aria-label="{escape(label)}"><title>{escape(title)}</title><rect width="{width}" height="{h}" fill="#fff"/>\n' + "\n".join(v.o) + "\n</svg>\n")
+def finish(v: Svg, name: str, title: str, h: float, w: float, wires: list[str]) -> None:
+    label = title + ": " + "; ".join(wires)
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.0f} {h:.0f}" width="{w:.0f}" height="{h:.0f}" font-family="Inter, Helvetica, Arial, sans-serif" '
+           f'role="img" aria-label="{escape(label)}"><title>{escape(title)}</title><rect width="{w:.0f}" height="{h:.0f}" fill="#fff"/>\n' + "\n".join(v.o) + "\n</svg>\n")
     (OUT / f"{name}.svg").write_text(svg, encoding="utf-8")
     print(f"wrote docs/images/{name}.svg")
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    def header(reset: str) -> tuple[str, list[str]]:
-        return ("Before you power it", [
-            "TX and RX cross over, and so do RTS and CTS: each output goes to the other board\u2019s input.",
-            "Take the red and white wires off before you plug USB into the SuperMini: the Pi and the computer would feed each other.",
-            "Red goes to the 5V pad, never to 3V3 or a GPIO: 5 V destroys them.",
-            reset,
-            "Before you connect white, measure its hole to ground with the Pi on. If it is over 3.6 V, leave the wire off.",
-            "Green and blue also need three lines in the Pi\u2019s config.txt: see docs/flow-control.md.",
-            "Wire it with the Pi off. For a listen-only adapter, leave out the orange, green and white wires.",
-        ])
-    seven = ["5V", "GND", "RX", "TX", "CTS", "RTS", "RST"]
-    powered = ["Nothing plugged into the USB-C socket.", "Power comes from the Pi\u2019s pin 2."]
-    for name, model, reset in (
-        ("wiring-pi3bplus", "3B+", "White goes to the J2 hole printed RUN. Go by the print, not this drawing: their order isn\u2019t checked. Leave PEN empty: it switches the Pi off."),
-        ("wiring-pi4", "4", "White goes to RUN, the hole furthest from GLOBAL_EN. Leave GLOBAL_EN empty: it carries 5 V and switches the Pi off."),
-        ("wiring-zero", "Zero", "White: on a Zero W, the square hole marked RUN. On a Zero 2 W, the RUN pad in the same place on the underside."),
-    ):
-        draw(name, "Raspberry Pi Zero W and Zero 2 W" if model == "Zero" else f"Raspberry Pi {model}", "Seven wires: power from the Pi, the console, flow control and reset.",
-             seven, powered, header(reset), model=model)
-    draw_pi5("wiring-pi5", "Raspberry Pi 5",
-             "The console on J16 between the HDMI ports, 5 V from the GPIO header, and reset on J2 beside the USB-C socket.",
-             ["Nothing plugged into the USB-C socket.", "Power comes from the GPIO header."],
-             ("Before you power it", [
-                 "Yellow, black and orange are the colours of Raspberry Pi\u2019s own debug cable, JST-SH to 0.1 inch.",
-                 "Check another make by its pins: its colours can differ.",
-                 "The connector has no power pin, so 5 V comes from the GPIO header. Never put 5 V on the connector.",
-                 "White goes to J2\u2019s square hole. The round one is ground. Set ConResetMode 5.",
-                 "Measure the square hole first, with the Pi running and forced off: over 3.6 V needs a transistor, see docs/reset.md.",
-                 "Take the red and white wires off before you plug USB into the SuperMini: the supplies would feed each other.",
-                 "Wire it with the Pi off. For a listen-only adapter, leave out the orange and white wires.",
-             ]))
+    draw("wiring-pi3bplus", "Raspberry Pi 3B+", "3B+")
+    draw("wiring-pi4", "Raspberry Pi 4", "4")
+    draw("wiring-zero", "Raspberry Pi Zero W and Zero 2 W", "Zero")
+    draw_pi5("wiring-pi5", "Raspberry Pi 5")
 
 
 if __name__ == "__main__":

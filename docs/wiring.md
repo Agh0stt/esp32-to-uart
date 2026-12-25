@@ -20,11 +20,30 @@ pins.
 The wire colours are the ones on Raspberry Pi's own debug cable, so they mean
 the same in every drawing.
 
+**Before you power it**, for every model:
+
+* Wire it with the Pi off.
+* **Nothing in the SuperMini's USB socket** while the red wire is on. To use USB,
+  take the red and white wires off first.
+* Red goes to the **5V** pad, never to 3V3 or a GPIO: 5 V destroys them.
+* **Measure before you connect white**: from its hole to ground, with the Pi on. If
+  it is over 3.6 V, leave the wire off.
+* TX and RX cross over, and so do RTS and CTS.
+* To listen only, leave out orange and white, and green too.
+
 ## 3B+ and 4
 
 ![Wiring of a Raspberry Pi 3B+](images/wiring-pi3bplus.svg)
 
+* White goes to the J2 hole **printed RUN**. Go by the print: the order of the two
+  holes in the drawing isn't checked.
+* Leave **PEN** empty. It switches the Pi off, and is probably at 5 V.
+
 ![Wiring of a Raspberry Pi 4](images/wiring-pi4.svg)
+
+* White goes to **RUN**, the hole furthest from GLOBAL_EN.
+* Leave **GLOBAL_EN** empty. It is at 5 V and switches the Pi off. It may be printed
+  `EN`.
 
 | Raspberry Pi | Wire | SuperMini | What it carries |
 |---|---|---|---|
@@ -46,12 +65,22 @@ The two differ only in where the reset wire, white from GPIO5, goes:
 
 ![Wiring of a Raspberry Pi Zero W or Zero 2 W](images/wiring-zero.svg)
 
-The header pins are the same as in the table above. RUN is a hole on the Zero W,
-and a pad in the same place on the underside of the Zero 2 W.
+* **Zero W:** white goes to the square hole marked RUN.
+* **Zero 2 W:** there is no hole. RUN is a pad in the same place **on the
+  underside**, so white is soldered there.
+* The header pins are the same as in the table above.
 
 ## Raspberry Pi 5
 
 ![Wiring of a Raspberry Pi 5](images/wiring-pi5.svg)
+
+* White goes to the **square** hole of J2, beside the USB-C socket. The round one is
+  ground. Set `ConResetMode 5`.
+* **Measure J2's square hole twice**, with the Pi running and forced off. Over 3.6 V
+  it [needs a transistor](reset.md#no-transistor-needed).
+* Never put 5 V on J16. It has no power pin, so red goes to pin 2 of the header.
+* The colours are those of Raspberry Pi's debug cable, 3-pin JST-SH to 0.1 inch.
+  Check another make by its pins.
 
 | Raspberry Pi 5 | Wire | SuperMini | What it carries |
 |---|---|---|---|
@@ -68,9 +97,7 @@ and a pad in the same place on the underside of the Zero 2 W.
 * **It has no power pin**, only ground and two signals, so 5 V comes from the
   GPIO header.
 * **It has no flow control** either.
-* The reset wire goes to [the square hole of J2](reset.md#raspberry-pi-5).
-* Another make of cable can have other colours. With the Pi on and nothing else
-  connected, pin 3 (TX) sits at about 3.3 V.
+* With the Pi on and nothing else connected, pin 3 (TX) sits at about 3.3 V.
 
 ## Power
 

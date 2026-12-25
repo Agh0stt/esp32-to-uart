@@ -46,29 +46,55 @@ lines in the Pi's `config.txt`. White is [reset](docs/reset.md), which also
 explains the holes beside it: PEN, EN and ground.
 [docs/wiring.md](docs/wiring.md) has the reasons.
 
+**Before you power it**, for every model:
+
+* Wire it with the Pi off.
+* **Nothing in the SuperMini's USB socket** while the red wire is on. To use USB,
+  take the red and white wires off first.
+* Red goes to the **5V** pad, never to 3V3 or a GPIO: 5 V destroys them.
+* **Measure before you connect white**: from its hole to ground, with the Pi on. If
+  it is over 3.6 V, leave the wire off.
+* TX and RX cross over, and so do RTS and CTS.
+* To listen only, leave out orange and white, and green too.
+
 ### Raspberry Pi 3B+
 
 ![Wiring of a Raspberry Pi 3B+](docs/images/wiring-pi3bplus.svg)
+
+* White goes to the J2 hole **printed RUN**. Go by the print: the order of the two
+  holes in the drawing isn't checked.
+* Leave **PEN** empty. It switches the Pi off, and is probably at 5 V.
 
 ### Raspberry Pi 4
 
 ![Wiring of a Raspberry Pi 4](docs/images/wiring-pi4.svg)
 
+* White goes to **RUN**, the hole furthest from GLOBAL_EN.
+* Leave **GLOBAL_EN** empty. It is at 5 V and switches the Pi off. It may be printed
+  `EN`.
+
 ### Raspberry Pi 5
 
 ![Wiring of a Raspberry Pi 5](docs/images/wiring-pi5.svg)
 
-J16 is the UART connector between the HDMI ports, also called the debug connector. Raspberry Pi's debug cable, 3-pin
-JST-SH to 0.1 inch, has these colours. It needs
-[no line in `config.txt`](docs/raspberry-pi.md#raspberry-pi-5). It has no pins for
-flow control. For reset, also set `ConResetMode 5`.
+* White goes to the **square** hole of J2, beside the USB-C socket. The round one is
+  ground. Set `ConResetMode 5`.
+* **Measure J2's square hole twice**, with the Pi running and forced off. Over 3.6 V
+  it [needs a transistor](docs/reset.md#no-transistor-needed).
+* Never put 5 V on J16. It has no power pin, so red goes to pin 2 of the header.
+* The colours are those of Raspberry Pi's debug cable, 3-pin JST-SH to 0.1 inch.
+  Check another make by its pins.
+* J16 is the UART connector between the HDMI ports, also called the debug
+  connector. It has no pins for flow control, and needs
+  [no line in `config.txt`](docs/raspberry-pi.md#raspberry-pi-5).
 
 ### Raspberry Pi Zero W and Zero 2 W
 
 ![Wiring of a Raspberry Pi Zero W or Zero 2 W](docs/images/wiring-zero.svg)
 
-The two differ only in RUN: a hole on the Zero W, a pad in the same place on the
-underside of the Zero 2 W.
+* **Zero W:** white goes to the square hole marked RUN.
+* **Zero 2 W:** there is no hole. RUN is a pad in the same place **on the
+  underside**, so white is soldered there.
 
 ## What it can miss
 
