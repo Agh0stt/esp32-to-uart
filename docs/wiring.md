@@ -119,7 +119,7 @@ the Wi-Fi is up.
 
 * **At risk:** the first lines of the Pi's own bootloader, if you turned those on
   (`BOOT_UART`, `uart_2ndstage`), and only after power-on. How much is **not
-  measured yet**: `ConStatus` shows the delay as `PowerOnMs`.
+  measured yet**.
 * **Not at risk:** the kernel's log and everything after it. The Pi's bootloader
   takes seconds to get that far. The same goes for a reboot, because the adapter
   keeps running.

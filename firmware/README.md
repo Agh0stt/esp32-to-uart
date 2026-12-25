@@ -99,5 +99,6 @@ things to look at on the bench:
 * **Flash writes.** Saving a setting stops the ESP32-C3 from reading its UART for
   a moment. Output arriving just then may be lost. `ConStatus` counts it as
   `Overruns`.
-* **How soon it listens.** `ConStatus` shows it as `PowerOnMs`, counted from
-  power-on, and `StartMs`, counted from when the application started.
+* **How soon it listens.** `ConStatus` shows it as `StartMs`, counted from when the
+  application started: 3 ms on a SuperMini. The time from power-on is longer,
+  because the chip loads the firmware first. The chip can't measure that itself.

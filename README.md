@@ -102,8 +102,7 @@ Both boards start at the same moment. The adapter listens as soon as its own
 bootloader has loaded the firmware, before its settings and the Wi-Fi.
 
 * **After power-on**, the first lines of the Pi's own bootloader can be lost, if
-  you turned those on. How many isn't measured yet: `ConStatus` shows the delay
-  as `PowerOnMs`.
+  you turned those on. How many isn't measured yet.
 * **The kernel's log** comes seconds later, and should be complete.
 * **After a reboot or a crash** nothing should be missing: the adapter keeps
   running.

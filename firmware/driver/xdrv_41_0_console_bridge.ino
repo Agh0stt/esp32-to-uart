@@ -43,7 +43,6 @@
 
 #include <driver/gpio.h>
 #include <driver/uart.h>
-#include <esp_rtc_time.h>
 #include "console_core.h"
 
 struct {
@@ -81,7 +80,6 @@ struct {
   uint32_t       sent = 0;                 // bytes typed by clients
   bool           loaded = false;           // ConSettings is filled in
   uint32_t       start_ms = 0;             // when the UART was opened, after the application started
-  uint32_t       power_ms = 0;             // the same after power-on, 0 if this start was a restart
   uint32_t       rejected = 0;             // already logged
   bool           reopen = true;
   int            udp = -1;
@@ -174,7 +172,6 @@ void ConListen(void) {
   // 0.7 ms at 115200 before the next byte is lost. Ask at 64 instead.
   uart_set_rx_full_threshold(CON_UART, 64);
   Con.start_ms = millis();
-  if (ESP_RST_POWERON == esp_reset_reason()) { Con.power_ms = esp_rtc_get_time_us() / 1000; }
   Con.on = true;
 }
 
@@ -285,9 +282,9 @@ void ConInit(void) {
   uart_set_pin(CON_UART, Con.tx, CON_EARLY_RX_PIN == rx ? UART_PIN_NO_CHANGE : rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
   ConFlowBegin();
 
-  AddLog(LOG_LEVEL_INFO, PSTR("CON: UART%d %u %s, buffer %u kB, listening since %u ms after %s, %u bytes so far%s%s"),
+  AddLog(LOG_LEVEL_INFO, PSTR("CON: UART%d %u %s, buffer %u kB, listening since %u ms after start, %u bytes so far%s%s"),
          CON_UART, ConSettings.baud, GetSerialConfig(ConSettings.config).c_str(), Con.ring.size / 1024,
-         Con.power_ms ? Con.power_ms : Con.start_ms, Con.power_ms ? PSTR("power-on") : PSTR("start"), con_load(&Con.ring.head),
+         Con.start_ms, con_load(&Con.ring.head),
          Con.tx < 0 ? PSTR(", read only") : "", Con.flow ? PSTR(", flow control") : "");
 }
 
@@ -587,9 +584,9 @@ void CmndConBreak(void) {
 }
 
 void ConResponseStatus(void) {
-  ResponseAppend_P(PSTR("{\"Rx\":%u,\"Tx\":%u,\"Overruns\":%u,\"FrameErrors\":%u,\"Breaks\":%u,\"Flow\":%u,\"Buffer\":%u,\"StartMs\":%u,\"PowerOnMs\":%u,\"Resets\":%u,\"Refused\":%u,"
+  ResponseAppend_P(PSTR("{\"Rx\":%u,\"Tx\":%u,\"Overruns\":%u,\"FrameErrors\":%u,\"Breaks\":%u,\"Flow\":%u,\"Buffer\":%u,\"StartMs\":%u,\"Resets\":%u,\"Refused\":%u,"
                         "\"Syslog\":{\"Lines\":%u,\"Waiting\":%u,\"Lost\":%u},\"Clients\":["),
-                   Con.ring.head, Con.sent, Con.overrun, Con.frame, Con.brk, Con.flow, Con.ring.size, Con.start_ms, Con.power_ms, Con.resets, Con.server.rejected,
+                   Con.ring.head, Con.sent, Con.overrun, Con.frame, Con.brk, Con.flow, Con.ring.size, Con.start_ms, Con.resets, Con.server.rejected,
                    Con.syslog_lines, con_lines_waiting(&Con.ring, &Con.lines), Con.lines.lost);
   bool more = false;
   for (uint32_t i = 0; i < CON_CLIENTS; i++) {
