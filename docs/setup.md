@@ -26,8 +26,12 @@ LogHost 192.0.2.10
 `ConName` is the host name on the console's syslog messages. Give it the Pi's
 name and its console lines sort with the Pi's own logs.
 
-`ConStatus` shows what has come in and who is connected. A rising `FrameErrors`
-usually means the speed is wrong; `Rx` staying at 0 with the Pi booting means
+`ConAllow` needs the address that the adapter sees. A router between the two may put
+its own there. A refused connection is in the adapter's log as `CON: Refused` with that
+address.
+
+`ConStatus` shows what has come in and who is connected. A rising `FrameErrors` or
+`Breaks` usually means the speed is wrong; `Rx` staying at 0 with the Pi booting means
 the yellow wire or the Pi's settings.
 
 ## 2. conserver

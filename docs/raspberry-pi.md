@@ -85,8 +85,6 @@ and in `cmdline.txt` have `console=ttyAMA0,115200`, with no `console=ttyAMA10` o
 * On 26 Dec 2026 a Pi 5 with Raspberry Pi OS (Debian 13, kernel 6.18) was restarted
   this way. The adapter caught it from the kernel's first line to the login prompt,
   672 lines in 19 seconds, and counted nothing lost.
-* `dmesg` on the Pi has more lines. Linux doesn't print its debug messages on a
-  console unless `cmdline.txt` has `ignore_loglevel`.
 * If a tool such as Ansible writes the Pi's `cmdline.txt`, change it there too, or
   the second port comes back.
 * **What you lose:** the bootloader and firmware messages before the kernel, which stay
@@ -94,6 +92,19 @@ and in `cmdline.txt` have `console=ttyAMA0,115200`, with no `console=ttyAMA10` o
 * `dtoverlay=uart0-pi5,ctsrts` adds CTS and RTS on pins 36 and 11, for
   [flow control](flow-control.md). Not yet tried.
 * `uart_2ndstage=1` adds nothing on the header.
+
+## Kernel messages stop after about 5 seconds
+
+Raspberry Pi OS sets `kernel.printk = 3 4 1 3` in `/etc/sysctl.d/98-rpi.conf`. From
+then on Linux prints only errors on a console, on any port. On the Pi 5 above that
+left out 85 of 562 lines, such as the display, Bluetooth and Wi-Fi drivers starting.
+They are still in `dmesg`. To have them on the console too:
+
+```
+echo 'kernel.printk = 7 4 1 7' | sudo tee /etc/sysctl.d/99-console.conf
+```
+
+That also puts them on the Pi's screen. Not yet tried.
 
 ## If the kernel stops before its console starts
 
