@@ -1,0 +1,99 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""Build the ESP32-C3 serial console firmware from a pinned Tasmota release.
+
+SPDX-License-Identifier: Apache-2.0
+
+    uv run firmware/build.py            # clone Tasmota (first time), add the driver, compile
+    uv run firmware/build.py --clean    # wipe the .pio build directory first
+
+Tasmota itself is not changed: this copies in one driver, its header and the
+build settings. PlatformIO is pioarduino, the fork Tasmota builds with, run
+as `uv tool run --from pioarduino==6.2.0 pio`. The layout follows
+mithro/esp32-to-gps.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+
+TASMOTA_REPO = "https://github.com/arendst/Tasmota.git"
+TASMOTA_TAG = "v16.1.0"
+TASMOTA_SHA = "bd5bd4dc1756d535a6bf105423d64cb9da8e1e8e"
+ENV = "tasmota32c3-uart"
+PIOARDUINO = "pioarduino==6.2.0"
+# The platform makes its own venv and installs the newest Python packages into
+# it. pioarduino 6.2.1 (2026-12-08) stopped bringing in colorama, which
+# Tasmota's pio-tools import, so take nothing newer than the last good build
+# of esp32-to-gps. uv reads this from the environment, in that venv too.
+EXCLUDE_NEWER = "2026-12-02T06:30:00Z"
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TREE = os.path.join(HERE, "build", "Tasmota")
+DIST = os.path.join(HERE, "dist")
+OVERLAY = {
+    "overlay/platformio_override.ini": "platformio_override.ini",
+    "overlay/user_config_override.h": "tasmota/user_config_override.h",
+    "driver/console_core.h": "tasmota/include/console_core.h",
+    "driver/xdrv_41_0_console_bridge.ino": "tasmota/tasmota_xdrv_driver/xdrv_41_0_console_bridge.ino",
+}
+
+
+def run(cmd: list[str], cwd: str | None = None) -> None:
+    print("+", " ".join(cmd), flush=True)
+    subprocess.run(cmd, cwd=cwd, check=True)
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=TREE, capture_output=True, text=True).stdout.strip()
+
+
+def checkout() -> None:
+    if not os.path.isdir(os.path.join(TREE, ".git")):
+        os.makedirs(TREE, exist_ok=True)
+        run(["git", "init", "-q"], cwd=TREE)
+        run(["git", "remote", "add", "origin", TASMOTA_REPO], cwd=TREE)
+    if git("rev-parse", "HEAD") != TASMOTA_SHA:
+        run(["git", "fetch", "-q", "--depth", "1", "origin", TASMOTA_SHA], cwd=TREE)
+        run(["git", "checkout", "-q", "--detach", TASMOTA_SHA], cwd=TREE)
+    changed = git("status", "--porcelain", "--untracked-files=no")
+    if changed:
+        raise SystemExit("The Tasmota checkout has changes this build did not make:\n" + changed)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--clean", action="store_true")
+    args = ap.parse_args()
+
+    checkout()
+    for src, dst in OVERLAY.items():
+        shutil.copy2(os.path.join(HERE, src), os.path.join(TREE, dst))
+    out = os.path.join(TREE, ".pio", "build", ENV)
+    if args.clean:
+        shutil.rmtree(out, ignore_errors=True)
+    os.environ.setdefault("UV_EXCLUDE_NEWER", EXCLUDE_NEWER)
+    run(["uv", "tool", "run", "--from", PIOARDUINO, "pio", "run", "-e", ENV], cwd=TREE)
+
+    os.makedirs(DIST, exist_ok=True)
+    info = {"tasmota": f"{TASMOTA_TAG} {TASMOTA_SHA}", "env": ENV, "sha256": {}}
+    # .bin is the update image; .factory.bin is the whole flash, for a new board.
+    for name in ("firmware.bin", "firmware.factory.bin", "firmware.elf"):
+        dst = os.path.join(DIST, name.replace("firmware", ENV))
+        shutil.copy2(os.path.join(out, name), dst)
+        with open(dst, "rb") as f:
+            info["sha256"][os.path.basename(dst)] = hashlib.sha256(f.read()).hexdigest()
+    with open(os.path.join(DIST, "build-info.json"), "w") as f:
+        json.dump(info, f, indent=2)
+    print(json.dumps(info, indent=2))
+
+
+if __name__ == "__main__":
+    main()
