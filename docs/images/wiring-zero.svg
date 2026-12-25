@@ -130,6 +130,7 @@
 <text x="926.2" y="1036.0" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">RUN</text>
 <circle cx="893.2" cy="1005.0" r="12.0" fill="#e8c25a" stroke="#0b0d12" stroke-width="1.5"/>
 <circle cx="893.2" cy="1005.0" r="5.0" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
+<text x="893.2" y="1036.0" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">GND</text>
 <path d="M1710.1 416.1 L1710.1 500.0 L298.8 500.0 L298.8 939.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1710.1 416.1 L1710.1 500.0 L298.8 500.0 L298.8 939.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1710.1 416.1 L1710.1 500.0 L298.8 500.0 L298.8 939.0" fill="none" stroke="#d6302b" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>

@@ -71,8 +71,8 @@ PIN1 = (32.5 - 9.5 * PITCH, 3.5 + PITCH / 2)  # odd pins on the inner row
 RESET = {
     "3B+": [("RUN", 59.0, 14.2, False), ("PEN", 56.46, 14.2, False)],
     "4": [("RUN", 9.0, 34.6, False), ("GND", 11.54, 34.6, False), ("GLOBAL_EN", 14.08, 34.6, True)],
-    "Zero": [("RUN", PIN1[0] + 19 * PITCH, PIN1[1] + PITCH, True), ("", PIN1[0] + 18 * PITCH, PIN1[1] + PITCH, False)],
-    "5": [("J2", 18.66, 54.2, True), ("", 21.2, 54.2, False)],
+    "Zero": [("RUN", PIN1[0] + 19 * PITCH, PIN1[1] + PITCH, True), ("GND", PIN1[0] + 18 * PITCH, PIN1[1] + PITCH, False)],
+    "5": [("J2", 18.66, 54.2, True), ("GND", 21.2, 54.2, False)],
 }
 RESET_TEXT = {
     "3B+": "J2, hole marked RUN  \u2190  GPIO5",
@@ -185,9 +185,10 @@ def draw_pi(v: Svg, ox: float, oy: float, used: set[int], model: str = "4") -> d
         else:
             v.circle(x, y, 12, "#e8c25a", "#0b0d12", 1.5)
         v.circle(x, y, 5, "#fff", "#0b0d12", 1)
-        if name and model != "5":
-            label = {"GLOBAL_EN": "EN", "RUN": "RUN"}.get(name, name)
-            v.text(x, y + 31, label, 14, 700, "#fff", "middle")
+        if name == "GLOBAL_EN":
+            v.text(x + 19, y + 5, name, 14, 700, "#fff")
+        elif name != "J2":
+            v.text(x, y - 19 if model == "5" else y + 31, name, 14, 700, "#fff", "middle")
     return pins
 
 
@@ -332,8 +333,8 @@ def main() -> None:
     seven = ["5V", "GND", "RX", "TX", "CTS", "RTS", "RST"]
     powered = ["Nothing plugged into the USB-C socket.", "Power comes from the Pi\u2019s pin 2."]
     for name, model, reset in (
-        ("wiring-pi3bplus", "3B+", "White goes to the J2 hole printed RUN. Go by the print, not this drawing: their order isn\u2019t checked. Leave PEN empty."),
-        ("wiring-pi4", "4", "White goes to RUN, the hole furthest from GLOBAL_EN (EN here), which carries 5 V: leave that one empty."),
+        ("wiring-pi3bplus", "3B+", "White goes to the J2 hole printed RUN. Go by the print, not this drawing: their order isn\u2019t checked. Leave PEN empty: it switches the Pi off."),
+        ("wiring-pi4", "4", "White goes to RUN, the hole furthest from GLOBAL_EN. Leave GLOBAL_EN empty: it carries 5 V and switches the Pi off."),
         ("wiring-zero", "Zero", "White: on a Zero W, the square hole marked RUN. On a Zero 2 W, the RUN pad in the same place on the underside."),
     ):
         draw(name, "Raspberry Pi Zero W and Zero 2 W" if model == "Zero" else f"Raspberry Pi {model}", "Seven wires: power from the Pi, the console, flow control and reset.",

@@ -142,7 +142,7 @@
 <text x="340.0" y="1334.8" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">GND</text>
 <rect x="362.0" y="1292.8" width="22.0" height="22.0" rx="0.0" fill="#e8c25a" stroke="#0b0d12" stroke-width="1.5"/>
 <circle cx="373.0" cy="1303.8" r="5.0" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
-<text x="373.0" y="1334.8" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">EN</text>
+<text x="392.0" y="1308.8" font-size="14" font-weight="700" fill="#fff" text-anchor="start">GLOBAL_EN</text>
 <path d="M1710.1 416.1 L1710.1 500.0 L298.8 500.0 L298.8 883.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1710.1 416.1 L1710.1 500.0 L298.8 500.0 L298.8 883.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1710.1 416.1 L1710.1 500.0 L298.8 500.0 L298.8 883.0" fill="none" stroke="#d6302b" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
@@ -217,7 +217,7 @@
 <text x="84.0" y="1711.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">TX and RX cross over, and so do RTS and CTS: each output goes to the other board’s input.</text>
 <text x="84.0" y="1746.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Take the red and white wires off before you plug USB into the SuperMini: the Pi and the computer would feed each other.</text>
 <text x="84.0" y="1781.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Red goes to the 5V pad, never to 3V3 or a GPIO: 5 V destroys them.</text>
-<text x="84.0" y="1816.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to RUN, the hole furthest from GLOBAL_EN (EN here), which carries 5 V: leave that one empty.</text>
+<text x="84.0" y="1816.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to RUN, the hole furthest from GLOBAL_EN. Leave GLOBAL_EN empty: it carries 5 V and switches the Pi off.</text>
 <text x="84.0" y="1851.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Before you connect white, measure its hole to ground with the Pi on. If it is over 3.6 V, leave the wire off.</text>
 <text x="84.0" y="1886.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Green and blue also need three lines in the Pi’s config.txt: see docs/flow-control.md.</text>
 <text x="84.0" y="1921.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Wire it with the Pi off. For a listen-only adapter, leave out the orange, green and white wires.</text>

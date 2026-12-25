@@ -42,7 +42,8 @@ red wire is on**: the two supplies would feed each other.
 | white | 5 (GPIO5) | RUN | J2, square hole |
 
 Green and blue are [flow control](docs/flow-control.md), which also needs three
-lines in the Pi's `config.txt`. White is [reset](docs/reset.md).
+lines in the Pi's `config.txt`. White is [reset](docs/reset.md), which also
+explains the holes beside it: PEN, EN and ground.
 [docs/wiring.md](docs/wiring.md) has the reasons.
 
 ### Raspberry Pi 3B+

@@ -39,7 +39,8 @@ RTS and CTS cross over too. They do nothing until the Pi is
 [set up for them](flow-control.md), and the console works without them.
 
 The two differ only in where the reset wire, white from GPIO5, goes:
-[reset.md](reset.md).
+[reset.md](reset.md). The holes beside RUN are explained in
+[what the holes are](reset.md#what-the-holes-are).
 
 ## Zero W and Zero 2 W
 

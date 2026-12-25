@@ -212,7 +212,7 @@
 <text x="84.0" y="1767.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">TX and RX cross over, and so do RTS and CTS: each output goes to the other board’s input.</text>
 <text x="84.0" y="1802.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Take the red and white wires off before you plug USB into the SuperMini: the Pi and the computer would feed each other.</text>
 <text x="84.0" y="1837.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Red goes to the 5V pad, never to 3V3 or a GPIO: 5 V destroys them.</text>
-<text x="84.0" y="1872.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to the J2 hole printed RUN. Go by the print, not this drawing: their order isn’t checked. Leave PEN empty.</text>
+<text x="84.0" y="1872.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to the J2 hole printed RUN. Go by the print, not this drawing: their order isn’t checked. Leave PEN empty: it switches the Pi off.</text>
 <text x="84.0" y="1907.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Before you connect white, measure its hole to ground with the Pi on. If it is over 3.6 V, leave the wire off.</text>
 <text x="84.0" y="1942.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Green and blue also need three lines in the Pi’s config.txt: see docs/flow-control.md.</text>
 <text x="84.0" y="1977.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Wire it with the Pi off. For a listen-only adapter, leave out the orange, green and white wires.</text>
