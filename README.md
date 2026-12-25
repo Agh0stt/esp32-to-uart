@@ -21,10 +21,10 @@ layout.
 
 | Step | State |
 |---|---|
-| 1. Wiring diagrams | drawn, **not yet tested on hardware** |
+| 1. Wiring diagrams | drawn. A Pi 5 has been read through the 40-pin header; **reset, flow control and the other models aren't tested yet** |
 | 2. Console bridge | passes its tests on a PC against real conserver, rsyslog and telnet |
-| 3. Firmware for the ESP32-C3 | runs on a SuperMini: starts, listens and answers its commands. **Wi-Fi, a Pi's console and a reset aren't tested yet** |
-| 4. Wiring and firmware confirmed on the bench | not started |
+| 3. Firmware for the ESP32-C3 | runs on a SuperMini: Wi-Fi, syslog, and a whole Pi 5 boot, from the kernel's first line to the login prompt. **Typing to a Pi, conserver on the board and a reset aren't tested yet** |
+| 4. Wiring and firmware confirmed on the bench | started with a Pi 5 |
 
 ## Wiring
 

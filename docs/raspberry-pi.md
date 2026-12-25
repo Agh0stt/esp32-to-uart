@@ -5,7 +5,7 @@ read on 25 Dec 2026
 ([UARTs](https://www.raspberrypi.com/documentation/computers/configuration.html),
 [config.txt](https://www.raspberrypi.com/documentation/computers/config_txt.html),
 [bootloader](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration)).
-Not yet tried with this adapter.
+Tried with this adapter on a Pi 5, on the 40-pin header. The other models haven't been yet.
 
 The files are in `/boot/firmware/` on current Raspberry Pi OS. Everything runs
 at 115200 baud, 8N1, which is what the adapter expects.
@@ -20,6 +20,10 @@ console=serial0,115200 console=tty1 root=... rootwait
 ```
 
 `serial0` is the right UART on every model. It also gets you a login prompt.
+
+**Name only one serial port.** With `ttyAMA10` and `ttyAMA0` both there, Linux
+prints [only on the first](https://docs.kernel.org/admin-guide/serial-console.html).
+`cat /proc/consoles` shows which one it took.
 
 ## 3B+, 4, Zero W and Zero 2 W
 
@@ -65,6 +69,31 @@ Pi 5's first serial port and `serial0`. Nothing is needed in `config.txt`.
   pins 8 and 10.
 * It is a full PL011, so SysRq works. Flow control doesn't: the connector has no
   pins for it.
+
+### Or on the 40-pin header
+
+Wired like the 3B+ and 4: black to pin 6, yellow to pin 8, orange to pin 10. In
+`config.txt`:
+
+```
+dtoverlay=uart0-pi5
+```
+
+and in `cmdline.txt` have `console=ttyAMA0,115200`, with no `console=ttyAMA10` or
+`console=serial0`.
+
+* On 26 Dec 2026 a Pi 5 with Raspberry Pi OS (Debian 13, kernel 6.18) was restarted
+  this way. The adapter caught it from the kernel's first line to the login prompt,
+  672 lines in 19 seconds, and counted nothing lost.
+* `dmesg` on the Pi has more lines. Linux doesn't print its debug messages on a
+  console unless `cmdline.txt` has `ignore_loglevel`.
+* If a tool such as Ansible writes the Pi's `cmdline.txt`, change it there too, or
+  the second port comes back.
+* **What you lose:** the bootloader and firmware messages before the kernel, which stay
+  on J16, and the kernel's log and login on J16.
+* `dtoverlay=uart0-pi5,ctsrts` adds CTS and RTS on pins 36 and 11, for
+  [flow control](flow-control.md). Not yet tried.
+* `uart_2ndstage=1` adds nothing on the header.
 
 ## If the kernel stops before its console starts
 

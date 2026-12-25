@@ -90,7 +90,8 @@ The two differ only in where the reset wire, white from GPIO5, goes:
 | J16 pin 1, RX | orange | 4 (GPIO4, TX) | what you type |
 
 * The Pi 5's bootloader prints here first, so nothing is missing that would be
-  on the 40-pin header.
+  on the 40-pin header. The header works too, wired like the 3B+ and 4, but
+  [without those first messages](raspberry-pi.md#or-on-the-40-pin-header).
 * J16, printed `UART` on the board, is a 3-pin JST-SH, 1 mm pitch. Raspberry Pi's *3-pin JST-SH to
   0.1-inch header* cable fits; one comes with the Debug Probe. TX and RX are
   named from the Pi's side.
