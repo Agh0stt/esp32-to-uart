@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1325 1654" width="1325" height="1654" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="Raspberry Pi 3B+: red wire, pin 2 (5 V)  →  5V; black wire, pin 6 (ground)  —  G; yellow wire, pin 8 TXD  →  GPIO3 RX; orange wire, pin 10 RXD  ←  GPIO4 TX; green wire, pin 11 RTS  →  GPIO0 CTS; blue wire, pin 36 CTS  ←  GPIO1 RTS; white wire, J2 RUN  ←  GPIO5"><title>Raspberry Pi 3B+</title><rect width="1325" height="1654" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1325 1654" width="1325" height="1654" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="Raspberry Pi 3B+: green wire, pin 11 RTS  →  GPIO0; blue wire, pin 36 CTS  ←  GPIO1; yellow wire, pin 8 TXD  →  GPIO3; orange wire, pin 10 RXD  ←  GPIO4; black wire, pin 6 (ground)  —  G; red wire, pin 2 (5 V)  →  5V; white wire, J2 RUN  ←  GPIO5"><title>Raspberry Pi 3B+</title><rect width="1325" height="1654" fill="#fff"/>
 <text x="110.0" y="66.0" font-size="42" font-weight="700" fill="#1a1a2e" text-anchor="start">Raspberry Pi 3B+</text>
 <rect x="922.2" y="196.0" width="292.8" height="234.0" rx="8.0" fill="#1f2430" stroke="#0b0d12" stroke-width="2.5"/>
 <rect x="1138.3" y="254.5" width="96.2" height="117.0" rx="10.0" fill="#b9bdc5" stroke="#0b0d12" stroke-width="1.5"/>
@@ -133,73 +133,76 @@
 <circle cx="844.0" cy="1050.6" r="12.0" fill="#e8c25a" stroke="#0b0d12" stroke-width="1.5"/>
 <circle cx="844.0" cy="1050.6" r="5.0" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
 <text x="844.0" y="1081.6" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">PEN</text>
-<path d="M1192.4 412.1 L1192.4 488.0 L218.8 488.0 L218.8 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1192.4 412.1 L1192.4 488.0 L218.8 488.0 L218.8 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1192.4 412.1 L1192.4 488.0 L218.8 488.0 L218.8 895.0" fill="none" stroke="#d6302b" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1159.4 412.1 L1159.4 540.0 L284.9 540.0 L284.9 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1159.4 412.1 L1159.4 540.0 L284.9 540.0 L284.9 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1159.4 412.1 L1159.4 540.0 L284.9 540.0 L284.9 895.0" fill="none" stroke="#26262e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M961.2 412.1 L961.2 488.0 L400.4 488.0 L400.4 928.0 L383.9 928.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M961.2 412.1 L961.2 488.0 L400.4 488.0 L400.4 928.0 L383.9 928.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M961.2 412.1 L961.2 488.0 L400.4 488.0 L400.4 928.0 L383.9 928.0" fill="none" stroke="#2e9e4f" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M994.3 412.1 L994.3 540.0 L780.1 540.0 L780.1 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M994.3 412.1 L994.3 540.0 L780.1 540.0 L780.1 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M994.3 412.1 L994.3 540.0 L780.1 540.0 L780.1 895.0" fill="none" stroke="#2464c8" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M763.0 540.0 L780.1 540.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M763.0 540.0 L780.1 540.0" fill="none" stroke="#2464c8" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M994.3 412.1 L994.3 540.0 L780.1 540.0 L780.1 895.0" fill="none" stroke="#2464c8" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1060.3 412.1 L1060.3 592.0 L317.9 592.0 L317.9 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1060.3 412.1 L1060.3 592.0 L317.9 592.0 L317.9 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1060.3 412.1 L1060.3 592.0 L317.9 592.0 L317.9 895.0" fill="none" stroke="#f2d21e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1093.3 412.1 L1093.3 644.0 L350.9 644.0 L350.9 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1093.3 412.1 L1093.3 644.0 L350.9 644.0 L350.9 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1093.3 412.1 L1093.3 644.0 L350.9 644.0 L350.9 895.0" fill="none" stroke="#f28c1e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M961.2 412.1 L961.2 696.0 L400.4 696.0 L400.4 928.0 L383.9 928.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M961.2 412.1 L961.2 696.0 L400.4 696.0 L400.4 928.0 L383.9 928.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M961.2 412.1 L961.2 696.0 L400.4 696.0 L400.4 928.0 L383.9 928.0" fill="none" stroke="#2e9e4f" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M994.3 412.1 L994.3 748.0 L780.1 748.0 L780.1 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M994.3 412.1 L994.3 748.0 L780.1 748.0 L780.1 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M994.3 412.1 L994.3 748.0 L780.1 748.0 L780.1 895.0" fill="none" stroke="#2464c8" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1159.4 412.1 L1159.4 696.0 L284.9 696.0 L284.9 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1159.4 412.1 L1159.4 696.0 L284.9 696.0 L284.9 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1159.4 412.1 L1159.4 696.0 L284.9 696.0 L284.9 895.0" fill="none" stroke="#26262e" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1192.4 412.1 L1192.4 748.0 L218.8 748.0 L218.8 895.0" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1192.4 412.1 L1192.4 748.0 L218.8 748.0 L218.8 895.0" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1192.4 412.1 L1192.4 748.0 L218.8 748.0 L218.8 895.0" fill="none" stroke="#d6302b" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1192.4 213.9 L1192.4 152.0 L1275.0 152.0 L1275.0 800.0 L884.8 800.0 L884.8 1050.6 L877.0 1050.6" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1192.4 213.9 L1192.4 152.0 L1275.0 152.0 L1275.0 800.0 L884.8 800.0 L884.8 1050.6 L877.0 1050.6" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1192.4 213.9 L1192.4 152.0 L1275.0 152.0 L1275.0 800.0 L884.8 800.0 L884.8 1050.6 L877.0 1050.6" fill="none" stroke="#ffffff" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="865.0" y="132.0" width="350.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="866.5" y="133.5" width="80.0" height="37.0" rx="6.0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
-<text x="906.0" y="159.0" font-size="20" font-weight="700" fill="#111" text-anchor="middle">white</text>
-<text x="957.0" y="159.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">J2 RUN  ←  GPIO5</text>
+<rect x="903.0" y="132.0" width="312.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<rect x="904.5" y="133.5" width="80.0" height="37.0" rx="6.0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+<text x="944.0" y="159.0" font-size="20" font-weight="700" fill="#111" text-anchor="middle">white</text>
+<text x="995.0" y="159.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">J2 RUN  ←  GPIO5</text>
 <circle cx="1192.4" cy="213.9" r="12.5" fill="#ffffff" stroke="#1a1a2e" stroke-width="2.2"/>
 <circle cx="877.0" cy="1050.6" r="12.5" fill="#ffffff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="334.0" y="468.0" width="350.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="335.5" y="469.5" width="80.0" height="37.0" rx="6.0" fill="#d6302b" stroke="none" stroke-width="0.0"/>
-<text x="375.0" y="495.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">red</text>
-<text x="426.0" y="495.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 2 (5 V)  →  5V</text>
-<circle cx="1192.4" cy="412.1" r="12.5" fill="#d6302b" stroke="#1a1a2e" stroke-width="2.2"/>
-<circle cx="218.8" cy="895.0" r="15.5" fill="#d6302b" stroke="#1a1a2e" stroke-width="2.2"/>
-<text x="218.8" y="901.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">2</text>
-<rect x="334.0" y="520.0" width="350.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="335.5" y="521.5" width="80.0" height="37.0" rx="6.0" fill="#26262e" stroke="none" stroke-width="0.0"/>
-<text x="375.0" y="547.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">black</text>
-<text x="426.0" y="547.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 6 (ground)  —  G</text>
-<circle cx="1159.4" cy="412.1" r="12.5" fill="#26262e" stroke="#1a1a2e" stroke-width="2.2"/>
-<circle cx="284.9" cy="895.0" r="15.5" fill="#26262e" stroke="#1a1a2e" stroke-width="2.2"/>
-<text x="284.9" y="901.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">6</text>
-<rect x="334.0" y="572.0" width="350.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="335.5" y="573.5" width="80.0" height="37.0" rx="6.0" fill="#f2d21e" stroke="none" stroke-width="0.0"/>
-<text x="375.0" y="599.0" font-size="20" font-weight="700" fill="#111" text-anchor="middle">yellow</text>
-<text x="426.0" y="599.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 8 TXD  →  GPIO3 RX</text>
-<circle cx="1060.3" cy="412.1" r="12.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
-<circle cx="317.9" cy="895.0" r="15.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
-<text x="317.9" y="901.5" font-size="18" font-weight="700" fill="#111" text-anchor="middle">8</text>
-<rect x="334.0" y="624.0" width="350.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="335.5" y="625.5" width="80.0" height="37.0" rx="6.0" fill="#f28c1e" stroke="none" stroke-width="0.0"/>
-<text x="375.0" y="651.0" font-size="20" font-weight="700" fill="#111" text-anchor="middle">orange</text>
-<text x="426.0" y="651.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 10 RXD  ←  GPIO4 TX</text>
-<circle cx="1093.3" cy="412.1" r="12.5" fill="#f28c1e" stroke="#1a1a2e" stroke-width="2.2"/>
-<circle cx="350.9" cy="895.0" r="15.5" fill="#f28c1e" stroke="#1a1a2e" stroke-width="2.2"/>
-<text x="350.9" y="901.5" font-size="18" font-weight="700" fill="#111" text-anchor="middle">10</text>
-<rect x="368.0" y="676.0" width="350.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="369.5" y="677.5" width="80.0" height="37.0" rx="6.0" fill="#2e9e4f" stroke="none" stroke-width="0.0"/>
-<text x="409.0" y="703.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">green</text>
-<text x="460.0" y="703.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 11 RTS  →  GPIO0 CTS</text>
+<rect x="456.0" y="468.0" width="312.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<rect x="457.5" y="469.5" width="80.0" height="37.0" rx="6.0" fill="#2e9e4f" stroke="none" stroke-width="0.0"/>
+<text x="497.0" y="495.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">green</text>
+<text x="548.0" y="495.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 11 RTS  →  GPIO0</text>
 <circle cx="961.2" cy="412.1" r="12.5" fill="#2e9e4f" stroke="#1a1a2e" stroke-width="2.2"/>
 <circle cx="383.9" cy="928.0" r="15.5" fill="#2e9e4f" stroke="#1a1a2e" stroke-width="2.2"/>
 <text x="383.9" y="934.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">11</text>
-<rect x="450.0" y="728.0" width="350.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<rect x="451.5" y="729.5" width="80.0" height="37.0" rx="6.0" fill="#2464c8" stroke="none" stroke-width="0.0"/>
-<text x="491.0" y="755.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">blue</text>
-<text x="542.0" y="755.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 36 CTS  ←  GPIO1 RTS</text>
+<rect x="456.0" y="520.0" width="312.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<rect x="457.5" y="521.5" width="80.0" height="37.0" rx="6.0" fill="#2464c8" stroke="none" stroke-width="0.0"/>
+<text x="497.0" y="547.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">blue</text>
+<text x="548.0" y="547.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 36 CTS  ←  GPIO1</text>
 <circle cx="994.3" cy="412.1" r="12.5" fill="#2464c8" stroke="#1a1a2e" stroke-width="2.2"/>
 <circle cx="780.1" cy="895.0" r="15.5" fill="#2464c8" stroke="#1a1a2e" stroke-width="2.2"/>
 <text x="780.1" y="901.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">36</text>
+<rect x="456.0" y="572.0" width="312.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<rect x="457.5" y="573.5" width="80.0" height="37.0" rx="6.0" fill="#f2d21e" stroke="none" stroke-width="0.0"/>
+<text x="497.0" y="599.0" font-size="20" font-weight="700" fill="#111" text-anchor="middle">yellow</text>
+<text x="548.0" y="599.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 8 TXD  →  GPIO3</text>
+<circle cx="1060.3" cy="412.1" r="12.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="317.9" cy="895.0" r="15.5" fill="#f2d21e" stroke="#1a1a2e" stroke-width="2.2"/>
+<text x="317.9" y="901.5" font-size="18" font-weight="700" fill="#111" text-anchor="middle">8</text>
+<rect x="456.0" y="624.0" width="312.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<rect x="457.5" y="625.5" width="80.0" height="37.0" rx="6.0" fill="#f28c1e" stroke="none" stroke-width="0.0"/>
+<text x="497.0" y="651.0" font-size="20" font-weight="700" fill="#111" text-anchor="middle">orange</text>
+<text x="548.0" y="651.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 10 RXD  ←  GPIO4</text>
+<circle cx="1093.3" cy="412.1" r="12.5" fill="#f28c1e" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="350.9" cy="895.0" r="15.5" fill="#f28c1e" stroke="#1a1a2e" stroke-width="2.2"/>
+<text x="350.9" y="901.5" font-size="18" font-weight="700" fill="#111" text-anchor="middle">10</text>
+<rect x="456.0" y="676.0" width="312.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<rect x="457.5" y="677.5" width="80.0" height="37.0" rx="6.0" fill="#26262e" stroke="none" stroke-width="0.0"/>
+<text x="497.0" y="703.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">black</text>
+<text x="548.0" y="703.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 6 (ground)  —  G</text>
+<circle cx="1159.4" cy="412.1" r="12.5" fill="#26262e" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="284.9" cy="895.0" r="15.5" fill="#26262e" stroke="#1a1a2e" stroke-width="2.2"/>
+<text x="284.9" y="901.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<rect x="456.0" y="728.0" width="312.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<rect x="457.5" y="729.5" width="80.0" height="37.0" rx="6.0" fill="#d6302b" stroke="none" stroke-width="0.0"/>
+<text x="497.0" y="755.0" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">red</text>
+<text x="548.0" y="755.5" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="start">pin 2 (5 V)  →  5V</text>
+<circle cx="1192.4" cy="412.1" r="12.5" fill="#d6302b" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="218.8" cy="895.0" r="15.5" fill="#d6302b" stroke="#1a1a2e" stroke-width="2.2"/>
+<text x="218.8" y="901.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">2</text>
 </svg>

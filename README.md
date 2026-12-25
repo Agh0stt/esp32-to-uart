@@ -23,7 +23,7 @@ layout.
 |---|---|
 | 1. Wiring diagrams | drawn, **not yet tested on hardware** |
 | 2. Console bridge | passes its tests on a PC against real conserver, rsyslog and telnet |
-| 3. Firmware for the ESP32-C3 | builds and starts in Espressif's emulator, **not yet run on hardware** |
+| 3. Firmware for the ESP32-C3 | runs on a SuperMini: starts, listens and answers its commands. **Wi-Fi, a Pi's console and a reset aren't tested yet** |
 | 4. Wiring and firmware confirmed on the bench | not started |
 
 ## Wiring

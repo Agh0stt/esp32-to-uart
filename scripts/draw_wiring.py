@@ -30,7 +30,7 @@ from xml.sax.saxutils import escape
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "images"
 S = 13.0  # px per mm
 PX, GAP = 110.0, 60.0  # left edge of every Pi; how far outside the boards a wire goes round
-PLATE = 350.0  # width of the label on a wire
+PLATE = 312.0  # width of the label on a wire
 PITCH = 2.54
 INK, GREY, OFF = "#1a1a2e", "#5a606a", "#9aa0a6"
 
@@ -46,17 +46,17 @@ WIRES = {
 }
 # signal: (SuperMini pad, Pi pin, wording on the wire)
 JOIN = {
-    "RX": ("3", 8, "pin 8 TXD  \u2192  GPIO3 RX"),
-    "TX": ("4", 10, "pin 10 RXD  \u2190  GPIO4 TX"),
+    "RX": ("3", 8, "pin 8 TXD  \u2192  GPIO3"),
+    "TX": ("4", 10, "pin 10 RXD  \u2190  GPIO4"),
     "GND": ("G", 6, "pin 6 (ground)  \u2014  G"),
     "5V": ("5V", 2, "pin 2 (5 V)  \u2192  5V"),
-    "CTS": ("0", 11, "pin 11 RTS  \u2192  GPIO0 CTS"),
-    "RTS": ("1", 36, "pin 36 CTS  \u2190  GPIO1 RTS"),
+    "CTS": ("0", 11, "pin 11 RTS  \u2192  GPIO0"),
+    "RTS": ("1", 36, "pin 36 CTS  \u2190  GPIO1"),
 }
 # The same on a Raspberry Pi 5: pins of its UART connector, and pin 2 of the header.
 JOIN5 = {
-    "RX": ("3", 3, "J16 pin 3 TX  \u2192  GPIO3 RX"),
-    "TX": ("4", 1, "J16 pin 1 RX  \u2190  GPIO4 TX"),
+    "RX": ("3", 3, "J16 pin 3 TX  \u2192  GPIO3"),
+    "TX": ("4", 1, "J16 pin 1 RX  \u2190  GPIO4"),
     "GND": ("G", 2, "J16 pin 2 (ground)  \u2014  G"),
     "5V": ("5V", 2, "header pin 2 (5 V)  \u2192  5V"),
 }
@@ -212,7 +212,10 @@ def end(v: Svg, at: tuple[float, float], sig: str, pin: int = 0) -> None:
 def draw(name: str, title: str, model: str) -> None:
     v = Svg()
     v.text(PX, 66, title, 42, 700)
-    lanes = ["5V", "GND", "RX", "TX", "CTS", "RTS"]
+    # In the order of the SuperMini's pads, so that its side has no crossings and the
+    # labels can stand in one column: right of the wire down to pin 11, left of the
+    # one down to pin 36 and, on a Zero, of the SuperMini's pads.
+    lanes = ["CTS", "RTS", "RX", "TX", "GND", "5V"]
     left = model == "4"  # its RUN hole is on the left, so that wire goes round the other side
     right = PX + PI_SIZE[model][0] * S
     ex, ey, step = right - ESP_L * S, 196.0, 52
@@ -221,6 +224,7 @@ def draw(name: str, title: str, model: str) -> None:
     pads = draw_esp(v, ex, ey, {JOIN[s][0] for s in lanes} | {"5"})
     v.text(ex - 30, ey + ESP_H * S / 2 + 10, "ESP32-C3 SuperMini", 30, 700, INK, "end")
     pins = draw_pi(v, PX, py, {JOIN[s][1] for s in lanes}, model)
+    column = PX + (302 if model == "Zero" else 346)
     for i, sig in enumerate(lanes):
         y = lane0 + i * step
         (x0, y0), (x1, y1) = pads[JOIN[sig][0]], pins[JOIN[sig][1]]
@@ -229,6 +233,10 @@ def draw(name: str, title: str, model: str) -> None:
             v.wire([(x0, y0), (x0, y), (xb, y), (xb, y1), (x1, y1)], WIRES[sig][1])
         else:
             v.wire([(x0, y0), (x0, y), (x1, y), (x1, y1)], WIRES[sig][1])
+        if sig == "RTS":  # it turns down before it gets to its label
+            v.path([(column + PLATE - 5, y), (min(x0, x1), y)], INK, 12)
+            v.path([(column + PLATE - 5, y), (min(x0, x1), y)], WIRES[sig][1], 8.4)
+            v.path([(x0, y0), (x0, y), (x1, y), (x1, y1)], WIRES[sig][1], 8.4)
     (x0, y0), (_, rx, ry, _) = pads["5"], RESET[model][0]
     rx, ry, top = PX + rx * S, py + ry * S, ey - 44
     if left:
@@ -241,8 +249,7 @@ def draw(name: str, title: str, model: str) -> None:
     end(v, (x0, y0), "RST")
     end(v, (rx, ry), "RST")
     for i, sig in enumerate(lanes):
-        # Clear of every other wire: right of the ones that go down to pins 8, 10 and 11.
-        plate(v, PX + {"CTS": 258, "RTS": 305 if model == "Zero" else 340}.get(sig, 224), lane0 + i * step, sig, JOIN[sig][2])
+        plate(v, column, lane0 + i * step, sig, JOIN[sig][2])
         end(v, pads[JOIN[sig][0]], sig)
         end(v, pins[JOIN[sig][1]], sig, JOIN[sig][1])
     finish(v, name, title, py + PI_SIZE[model][1] * S + 60, right + GAP + 50,
@@ -284,10 +291,10 @@ def draw_pi5(name: str, title: str) -> None:
     v.wire([(x5, y5), (x5, ly), (jx, ly), (jx, jy)], "#fff")
     end(v, (x5, y5), "RST")
     end(v, (jx, jy), "RST")
-    plate(v, PX + 446, ly, "RST", "J2 square hole  \u2190  GPIO5", 366)
+    plate(v, PX + 446, ly, "RST", "J2 square hole  \u2190  GPIO5", 360)
     v.text(jx - 12, py + PI_SIZE["5"][1] * S + 30, "J2", 22, 700, INK, "end")
     for i, sig in enumerate(lanes):
-        plate(v, PX + 446, lane0 + i * step, sig, JOIN5[sig][2], 366)
+        plate(v, PX + 446, lane0 + i * step, sig, JOIN5[sig][2], 360)
         end(v, pads[JOIN5[sig][0]], sig)
         end(v, pins[2] if sig == "5V" else jack[JOIN5[sig][1]], sig, JOIN5[sig][1])
     finish(v, name, title, ly + 60, right + GAP + 50, [f"{WIRES[s][0]} wire, {JOIN5[s][2]}" for s in lanes] + ["white wire, J2 square hole to GPIO5"])

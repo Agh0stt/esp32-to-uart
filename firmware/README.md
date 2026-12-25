@@ -4,7 +4,7 @@ Tasmota for an ESP32-C3 SuperMini wired to a Raspberry Pi, as in
 [docs/wiring.md](../docs/wiring.md).
 
 > [!WARNING]
-> Not yet run on hardware.
+> Runs on a SuperMini, but not tested yet with Wi-Fi or a Pi.
 
 ## Why a driver of its own
 
