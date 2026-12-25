@@ -14,7 +14,7 @@ the SD card can lose data**. Try `sudo reboot` or
 | 4 | J2, the hole printed **RUN**, between the display connector and the USB-C socket. Leave **GLOBAL_EN** empty: it carries 5 V | |
 | Zero W | the **RUN** hole that isn't ground, under pins 37 and 39 | |
 | Zero 2 W | the **RUN** pad on the underside, behind pin 39 | |
-| 5 | J2, the two holes beside the USB-C socket: the one that isn't ground, **through a BSS138** | `ConResetMode 5` |
+| 5 | J2, beside the USB-C socket: the **square** hole, **through a BSS138** | `ConResetMode 5` |
 
 The drawings are in [wiring.md](wiring.md).
 
@@ -28,6 +28,15 @@ what you would do by hand: hold it for 10 seconds, which forces the power off,
 let go for 3 seconds, and press it briefly to start again. Raspberry Pi doesn't
 give the time it has to be held, so 10 seconds still has to be tried out.
 
+Check J2 with a meter before you connect it: the round hole should be joined to
+ground, for example pin 6, and the square one not.
+
+The second press needs the adapter to have power while the Pi 5 is off.
+Raspberry Pi says that 5 V stays on for HATs when all the Pi's other supplies are
+off, but not in so many words for a forced power-off on a Pi 5. **Try it on the
+bench:** if pin 2 loses its 5 V, the Pi stays off until someone presses its
+button.
+
 With `ConResetMode 1` a Pi 5 would only see a short press, which asks it to shut
 down.
 
@@ -38,7 +47,7 @@ an N-channel MOSFET, keeps the two apart:
 |---|---|
 | gate | the SuperMini's 3V3 pad |
 | source | GPIO5 |
-| drain | J2 |
+| drain | J2, square hole |
 
 Pulling GPIO5 low turns it on and connects J2 to ground. With GPIO5 let go, or
 the adapter off, it is open. A 2N7002 works in its place.
@@ -82,6 +91,8 @@ loses its Wi-Fi or is being updated.
 | Pi 4: J2's order; "RUN is 3V3, GLOBAL_EN is 5V" | Raspberry Pi's [photograph](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html) and [reduced schematics](https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-reduced-schematics.pdf) |
 | Zero 2 W: the RUN pad and "connect to GND to reset" | [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/computers/zero.html) |
 | Pi 5: J2, what a press and a long press do | [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html) |
+| Pi 5: the round hole of J2 is ground | **read from a photograph**, [pi5-boardview](https://github.com/dpetzel/pi5-boardview): it is joined to the copper around it, and the square one has a track of its own. Not metered |
+| 5 V stays on with the Pi's other supplies off | [`POWER_OFF_ON_HALT`](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration) |
 | 3B+: RUN and PEN on J2 | [raspberry.tips](https://raspberry.tips/en/raspberrypi-tutorials/raspberry-pi-reset-button) |
 | 3B+, Zero W, Zero 2 W: RUN is 3.3 V | **inferred**: it goes to the processor's own reset pin, which is a 3.3 V part. Measure it before you connect it: at most 3.3 V to ground with the Pi on |
 | Zero W: which hole is RUN | **inferred** from the Zero 2 W's pad, which is in the same place as the square hole |

@@ -75,10 +75,10 @@
 <text x="926.2" y="302.5" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">39</text>
 <text x="612.5" y="713.5" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">Raspberry Pi 5</text>
 <text x="612.5" y="748.6" font-size="22" font-weight="400" fill="#fff" text-anchor="middle">seen from above</text>
-<circle cx="465.6" cy="904.6" r="12.0" fill="#e8c25a" stroke="#0b0d12" stroke-width="1.5"/>
-<circle cx="465.6" cy="904.6" r="5.0" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
 <rect x="421.6" y="893.6" width="22.0" height="22.0" rx="0.0" fill="#e8c25a" stroke="#0b0d12" stroke-width="1.5"/>
 <circle cx="432.6" cy="904.6" r="5.0" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
+<circle cx="465.6" cy="904.6" r="12.0" fill="#e8c25a" stroke="#0b0d12" stroke-width="1.5"/>
+<circle cx="465.6" cy="904.6" r="5.0" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
 <path d="M580.0 908.5 L482.5 998.0" fill="none" stroke="#5a606a" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M645.0 908.5 L742.5 998.0" fill="none" stroke="#5a606a" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="482.5" y="998.0" width="260.0" height="124.8" rx="6.0" fill="#f3ead2" stroke="#1a1a2e" stroke-width="2.5"/>
@@ -163,12 +163,12 @@
 <path d="M1154.6 1688.9 L1154.6 1780.8 L560.0 1780.8" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1154.6 1688.9 L1154.6 1780.8 L560.0 1780.8" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1154.6 1688.9 L1154.6 1780.8 L560.0 1780.8" fill="none" stroke="#fff" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M560.0 1780.8 L465.6 1780.8 L465.6 904.6" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M560.0 1780.8 L465.6 1780.8 L465.6 904.6" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M560.0 1780.8 L465.6 1780.8 L465.6 904.6" fill="none" stroke="#fff" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M560.0 1780.8 L432.6 1780.8 L432.6 904.6" fill="none" stroke="#fff" stroke-width="19.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M560.0 1780.8 L432.6 1780.8 L432.6 904.6" fill="none" stroke="#1a1a2e" stroke-width="12.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M560.0 1780.8 L432.6 1780.8 L432.6 904.6" fill="none" stroke="#fff" stroke-width="8.4" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1220.7" cy="1490.7" r="12.5" fill="#b98ad6" stroke="#1a1a2e" stroke-width="2.2"/>
 <circle cx="1154.6" cy="1688.9" r="12.5" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
-<circle cx="465.6" cy="904.6" r="12.5" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
+<circle cx="432.6" cy="904.6" r="12.5" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
 <rect x="490.0" y="1736.8" width="140.0" height="88.0" rx="6.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.5"/>
 <text x="560.0" y="1764.8" font-size="18" font-weight="600" fill="#1a1a2e" text-anchor="middle">gate</text>
 <text x="560.0" y="1790.8" font-size="23" font-weight="700" fill="#1a1a2e" text-anchor="middle">BSS138</text>
@@ -177,8 +177,8 @@
 <rect x="690.0" y="1760.8" width="448.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
 <rect x="691.5" y="1762.3" width="88.0" height="37.0" rx="6.0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
 <text x="735.0" y="1788.3" font-size="21" font-weight="700" fill="#111" text-anchor="middle">white</text>
-<text x="794.0" y="1788.8" font-size="23" font-weight="600" fill="#1a1a2e" text-anchor="start">J2  ←  BSS138  ←  GPIO5</text>
-<text x="453.6" y="958.0" font-size="22" font-weight="700" fill="#1a1a2e" text-anchor="end">J2</text>
+<text x="794.0" y="1788.8" font-size="23" font-weight="600" fill="#1a1a2e" text-anchor="start">J2, square hole  ←  GPIO5</text>
+<text x="420.6" y="958.0" font-size="22" font-weight="700" fill="#1a1a2e" text-anchor="end">J2</text>
 <rect x="590.0" y="1374.8" width="200.0" height="36.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
 <text x="690.0" y="1399.8" font-size="20" font-weight="600" fill="#1a1a2e" text-anchor="middle">purple: 3V3 to gate</text>
 <rect x="690.0" y="1162.8" width="448.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
@@ -214,7 +214,7 @@
 <text x="84.0" y="1935.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Yellow, black and orange are the colours of Raspberry Pi’s own debug cable, JST-SH to 0.1 inch.</text>
 <text x="84.0" y="1970.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Check another make by its pins: its colours can differ.</text>
 <text x="84.0" y="2005.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">The connector has no power pin, so 5 V comes from the GPIO header. Never put 5 V on the connector.</text>
-<text x="84.0" y="2040.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to the J2 hole that is not ground: check with a meter. J2 is a power button, so set ConResetMode 5.</text>
+<text x="84.0" y="2040.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to J2’s square hole. The round one looks like ground: check with a meter. Set ConResetMode 5.</text>
 <text x="84.0" y="2075.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">The BSS138 is there because J2’s voltage isn’t documented and the SuperMini takes 3.3 V at most.</text>
 <text x="84.0" y="2110.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Take the red and white wires off before you plug USB into the SuperMini: the supplies would feed each other.</text>
 <text x="84.0" y="2145.8" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Wire it with the Pi off. For a listen-only adapter, leave out the orange and white wires.</text>

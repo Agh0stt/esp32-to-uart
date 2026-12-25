@@ -67,12 +67,13 @@ PIN1 = (32.5 - 9.5 * PITCH, 3.5 + PITCH / 2)  # odd pins on the inner row
 # Where the reset wire goes: pads as (name, x, y in mm, square), the one to use first.
 # Pi 4 and 3B+: measured off Raspberry Pi's photographs, to about 1 mm. Zero 2 W:
 # from its table of test pads, turned over. Zero W: the same grid as the header.
+# Pi 5: a photograph of the underside shows the round hole joined to the ground copper.
 RESET = {
     "3B+": [("RUN", 59.0, 14.2, False), ("PEN", 56.46, 14.2, False)],
     "4": [("RUN", 9.0, 34.6, False), ("GND", 11.54, 34.6, False), ("GLOBAL_EN", 14.08, 34.6, True)],
     "Zero W": [("RUN", PIN1[0] + 19 * PITCH, PIN1[1] + PITCH, True), ("", PIN1[0] + 18 * PITCH, PIN1[1] + PITCH, False)],
     "Zero 2 W": [("RUN", 65.0 - 8.37, 30.0 - 22.69, False)],
-    "5": [("J2", 21.2, 54.2, False), ("", 18.66, 54.2, True)],
+    "5": [("J2", 18.66, 54.2, True), ("", 21.2, 54.2, False)],
 }
 RESET_TEXT = {
     "3B+": "J2, hole marked RUN  \u2190  GPIO5",
@@ -318,7 +319,7 @@ def draw_pi5(name: str, title: str, sub: str, esp_note: list[str], notes: tuple[
     v.text(mx, ly + 10, "BSS138", 23, 700, INK, "middle")
     v.text(mx - 62, ly + 34, "drain", 18, 600)
     v.text(mx + 62, ly + 34, "source", 18, 600, INK, "end")
-    plate(v, 690, ly, "RST", {"RST": ("5", 0, "J2  \u2190  BSS138  \u2190  GPIO5")}, 448)
+    plate(v, 690, ly, "RST", {"RST": ("5", 0, "J2, square hole  \u2190  GPIO5")}, 448)
     v.text(jx - 12, py + PI_SIZE["5"][1] * S + 30, "J2", 22, 700, INK, "end")
     v.rect(590, gy - 18, 200, 36, "#fff", INK, 2.2, 7)
     v.text(690, gy + 7, "purple: 3V3 to gate", 20, 600, INK, "middle")
@@ -370,7 +371,7 @@ def main() -> None:
                  "Yellow, black and orange are the colours of Raspberry Pi\u2019s own debug cable, JST-SH to 0.1 inch.",
                  "Check another make by its pins: its colours can differ.",
                  "The connector has no power pin, so 5 V comes from the GPIO header. Never put 5 V on the connector.",
-                 "White goes to the J2 hole that is not ground: check with a meter. J2 is a power button, so set ConResetMode 5.",
+                 "White goes to J2\u2019s square hole. The round one looks like ground: check with a meter. Set ConResetMode 5.",
                  "The BSS138 is there because J2\u2019s voltage isn\u2019t documented and the SuperMini takes 3.3 V at most.",
                  "Take the red and white wires off before you plug USB into the SuperMini: the supplies would feed each other.",
                  "Wire it with the Pi off. For a listen-only adapter, leave out the orange and white wires.",

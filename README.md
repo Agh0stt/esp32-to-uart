@@ -39,7 +39,7 @@ red wire is on**: the two supplies would feed each other.
 | orange | 4 (GPIO4, TX) | pin 10, RXD | J16 pin 1, RX |
 | green | 0 (GPIO0, CTS) | pin 11, RTS | |
 | blue | 1 (GPIO1, RTS) | pin 36, CTS | |
-| white | 5 (GPIO5) | RUN | J2, through a BSS138 |
+| white | 5 (GPIO5) | RUN | J2 square hole, through a BSS138 |
 
 Green and blue are [flow control](docs/flow-control.md), which also needs three
 lines in the Pi's `config.txt`. White is [reset](docs/reset.md).
