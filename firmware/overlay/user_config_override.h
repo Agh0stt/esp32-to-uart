@@ -24,7 +24,7 @@
 #undef  OTA_URL
 #define OTA_URL             ""          // a stock tasmota32c3 image would not have the bridge
 #undef  APP_TIMEZONE
-#define APP_TIMEZONE        99          // use the TimeZone / TimeDst / TimeStd settings
+#define APP_TIMEZONE        0           // UTC until it is set; 99 would be Tasmota's Amsterdam rules
 
 #undef  APP_DISABLE_POWERCYCLE
 #define APP_DISABLE_POWERCYCLE true     // SetOption65: seven quick power cycles would forget all settings,

@@ -24,6 +24,7 @@ Tasmota's own files is changed, [for USB](#usb-stays-on).
 |---|---|
 | `driver/console_core.h` | buffer, syslog lines, TCP and telnet. Plain C, so it is tested on a PC |
 | `driver/xdrv_41_0_console_bridge.ino` | joins it to Tasmota: UART, settings, commands, web page |
+| `patches/` | the one change to Tasmota itself, GPL-3.0 |
 | `overlay/` | build settings, and the pins: GPIO3 *TCP Rx*, GPIO4 *TCP Tx* |
 
 It always uses the ESP32-C3's UART1. Don't set up another serial device in Tasmota
@@ -35,11 +36,16 @@ reads from there at its own pace, so a stalled one can't hold up the rest.
 
 ## USB stays on
 
+**USB must connect at any time**: at power-up, or hours later, and through a hub.
+
 As released, Tasmota looks for a USB host for 250 ms as it starts. If it sees none,
 it turns USB off until the next start. An adapter that a Pi powers has no host then,
-so its USB socket would be dead whenever you came to plug it in, and one behind a
-hub can be too slow to be seen. `build.py` takes that test out: one line in
-`tasmota.ino`. Version 0.1.0 still had it.
+and one that has just been plugged in is often not seen in time. It can also stall
+for 2 seconds per log line when a computer is there but nothing reads the port.
+
+[patches/usb-console.patch](patches/usb-console.patch) changes both. It comes from
+[esp32-to-gps](https://github.com/mithro/esp32-to-gps), where it was tested on three
+boards. Version 0.1.0 of this firmware didn't have it.
 
 If USB doesn't come up all the same, the chip's own loader always has it: take the
 other wires off, hold **BOOT** and plug USB in.

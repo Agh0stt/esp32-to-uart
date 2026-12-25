@@ -168,6 +168,8 @@ void ConListen(void) {
       ESP_OK != uart_set_pin(CON_UART, UART_PIN_NO_CHANGE, CON_EARLY_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE)) {
     return;
   }
+  // With no Pi on it, an open pin picks up noise and fills the log. Idle is high.
+  gpio_pullup_en((gpio_num_t)CON_EARLY_RX_PIN);
   // The UART holds 128 bytes. By default it asks for attention at 120, which leaves
   // 0.7 ms at 115200 before the next byte is lost. Ask at 64 instead.
   uart_set_rx_full_threshold(CON_UART, 64);
@@ -280,6 +282,7 @@ void ConInit(void) {
   if (ConSettings.write && PinUsed(GPIO_TCP_TX)) { Con.tx = Pin(GPIO_TCP_TX); }
   int rx = Pin(GPIO_TCP_RX);
   uart_set_pin(CON_UART, Con.tx, CON_EARLY_RX_PIN == rx ? UART_PIN_NO_CHANGE : rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+  gpio_pullup_en((gpio_num_t)rx);
   ConFlowBegin();
 
   AddLog(LOG_LEVEL_INFO, PSTR("CON: UART%d %u %s, buffer %u kB, listening since %u ms after start, %u bytes so far%s%s"),

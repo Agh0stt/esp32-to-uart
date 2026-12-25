@@ -161,7 +161,8 @@ it needs no such board, only wires.
 
 ## Licence
 
-Everything in this repository is Apache 2.0. See [LICENSE](LICENSE).
+Everything in this repository is Apache 2.0, see [LICENSE](LICENSE), except
+`firmware/patches/`, which changes Tasmota and is GPL-3.0 like Tasmota itself.
 
 Tasmota is GPL-3.0 and is not included here: the build fetches it. **Firmware
 built from the two together is GPL-3.0**, so whoever passes on a built image
