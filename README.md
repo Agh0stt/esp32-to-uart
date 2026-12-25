@@ -107,10 +107,11 @@ adapter's web page can change the list.
 
 ## Who can reset the Pi
 
-`ConReset 1` resets the Pi over the white wire, like a reset button, and it is on
-from the start. It works over USB, over MQTT if you set that up, and from the
-adapter's web page **once `WebPassword` is set**. Clients of the console port
-can't send it. Nothing else pulls the wire: not power-up, a restart, a lost Wi-Fi
+`ConReset 1` resets the Pi over the white wire, like a reset button. It is on from
+the start, but **refuses until `WebPassword` is set**, because without one anyone
+on the network could send it from the adapter's web page. With it set, it works
+from the page, over USB, and over MQTT if you set that up. Clients of the console
+port can't send it. Nothing else pulls the wire: not power-up, a restart, a lost Wi-Fi
 or an update. [docs/reset.md](docs/reset.md) has the rest.
 
 ## What is in here

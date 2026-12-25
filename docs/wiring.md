@@ -20,7 +20,9 @@ pins.
 The wire colours are the ones on Raspberry Pi's own debug cable, so they mean
 the same in every drawing.
 
-## 3B+, 4, Zero W and Zero 2 W
+## 3B+ and 4
+
+![Wiring of a Raspberry Pi 3B+](images/wiring-pi3bplus.svg)
 
 ![Wiring of a Raspberry Pi 4](images/wiring-pi4.svg)
 
@@ -36,8 +38,15 @@ the same in every drawing.
 RTS and CTS cross over too. They do nothing until the Pi is
 [set up for them](flow-control.md), and the console works without them.
 
-The reset wire, white from GPIO5, goes to a different place on each model:
+The two differ only in where the reset wire, white from GPIO5, goes:
 [reset.md](reset.md).
+
+## Zero W and Zero 2 W
+
+![Wiring of a Raspberry Pi Zero W or Zero 2 W](images/wiring-zero.svg)
+
+The header pins are the same as in the table above. RUN is a hole on the Zero W,
+and a pad in the same place on the underside of the Zero 2 W.
 
 ## Raspberry Pi 5
 

@@ -62,7 +62,7 @@ struct {
 } ConSettings;
 
 struct {
-  bool           on = false;               // the UART is open
+  volatile bool  on = false;               // the UART is open
   bool           flow = false;             // RTS and CTS are in use
   int            tx = -1;                  // -1: read only
   uint32_t       baud = 115200;            // what the UART is set to now
@@ -153,8 +153,35 @@ void ConSettingsSave(void) {
  * UART
 \*********************************************************************************************/
 
+// An adapter powered by the Pi starts when the Pi does, so listening comes before everything else.
+// This is the first code of the task that ConEarly() makes, and it runs as soon as there are tasks
+// at all: before Arduino, Tasmota, the settings and the Wi-Fi. It takes the usual pin and speed,
+// and ConInit() puts right what the settings say.
+void ConListen(void) {
+  uart_config_t config = {};
+  config.baud_rate = Con.baud;
+  config.data_bits = UART_DATA_8_BITS;
+  config.parity = UART_PARITY_DISABLE;
+  config.stop_bits = UART_STOP_BITS_1;
+  config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+  config.source_clk = UART_SCLK_DEFAULT;
+  if (ESP_OK != uart_driver_install(CON_UART, CON_UART_BUFFER, CON_TYPE_BUFFER, 16, &Con.events, 0) ||
+      ESP_OK != uart_param_config(CON_UART, &config) ||
+      ESP_OK != uart_set_pin(CON_UART, UART_PIN_NO_CHANGE, CON_EARLY_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE)) {
+    return;
+  }
+  // The UART holds 128 bytes. By default it asks for attention at 120, which leaves
+  // 0.7 ms at 115200 before the next byte is lost. Ask at 64 instead.
+  uart_set_rx_full_threshold(CON_UART, 64);
+  Con.start_ms = millis();
+  if (ESP_RST_POWERON == esp_reset_reason()) { Con.power_ms = esp_rtc_get_time_us() / 1000; }
+  Con.on = true;
+}
+
 void ConTask(void *arg) {
   static uint8_t data[CON_WRITE_MAX];
+  ConListen();
+  while (!Con.on) { vTaskDelay(portMAX_DELAY); }  // ConInit() reports it
   for (;;) {
     int n = uart_read_bytes(CON_UART, data, sizeof(data), pdMS_TO_TICKS(5));
     if (n > 0) { con_ring_write(&Con.ring, data, n, millis()); }
@@ -168,33 +195,14 @@ void ConTask(void *arg) {
   }
 }
 
-// Arduino calls this before setup(). An adapter powered by the Pi starts when the Pi does, and
-// Tasmota first waits up to 250 ms for a USB host and then reads its settings. So start listening
-// here, with the usual pin and speed, and let ConInit() put right what the settings say.
-extern "C" void initVariant(void) {
+// Runs before the scheduler starts, together with the constructors of global C++ objects.
+extern "C" void __attribute__((constructor)) ConEarly(void) {
   uint32_t size = CON_BUFFER_SIZE;
   uint8_t *buf;
   while (!(buf = (uint8_t*)malloc(size)) && size > 8192) { size /= 2; }
   if (!buf) { return; }
   con_ring_init(&Con.ring, buf, size);
-
-  uart_config_t config = {};
-  config.baud_rate = Con.baud;
-  config.data_bits = UART_DATA_8_BITS;
-  config.parity = UART_PARITY_DISABLE;
-  config.stop_bits = UART_STOP_BITS_1;
-  config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
-  config.source_clk = UART_SCLK_DEFAULT;
-  Con.on = ESP_OK == uart_driver_install(CON_UART, CON_UART_BUFFER, CON_TYPE_BUFFER, 16, &Con.events, 0) &&
-           ESP_OK == uart_param_config(CON_UART, &config) &&
-           ESP_OK == uart_set_pin(CON_UART, UART_PIN_NO_CHANGE, CON_EARLY_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
-  if (!Con.on) { return; }
-  // The UART holds 128 bytes. By default it asks for attention at 120, which leaves
-  // 0.7 ms at 115200 before the next byte is lost. Ask at 64 instead.
-  uart_set_rx_full_threshold(CON_UART, 64);
-  Con.start_ms = millis();
-  if (ESP_RST_POWERON == esp_reset_reason()) { Con.power_ms = esp_rtc_get_time_us() / 1000; }
-  xTaskCreate(ConTask, "console", 3072, nullptr, CON_TASK_PRIORITY, &Con.task);
+  xTaskCreate(ConTask, "console", 4096, nullptr, CON_TASK_PRIORITY, &Con.task);
 }
 
 void ConUartEnd(void) {
@@ -316,17 +324,11 @@ const char* ConResetRefused(void) {        // nullptr if it may go ahead
   if (TasmotaGlobal.gpio_pin[CON_RESET_PIN]) { return PSTR("GPIO5 is in use"); }
   if (Con.resetting) { return PSTR("Already resetting"); }
   if (TasmotaGlobal.restart_flag || TasmotaGlobal.ota_state_flag) { return PSTR("The adapter is about to restart"); }
-  switch (TasmotaGlobal.last_source) {
-    case SRC_WEBGUI:
-    case SRC_WEBCOMMAND:
-    case SRC_WEBCONSOLE:
-    case SRC_WEB:
-      if (!strlen(SettingsText(SET_WEBPWD))) { return PSTR("Set WebPassword first"); }
-      break;
-    case SRC_MQTT:                         // a retained message must not reset the Pi at every connect
-      if ((millis() - Con.mqtt_ms) < CON_RESET_QUIET_MS) { return PSTR("Too soon after connecting to MQTT"); }
-      break;
-  }
+  // Tasmota doesn't say reliably where a command came from: one sent from the web page can be put in
+  // a Backlog, a rule or a timer. So these two hold for every source, USB too.
+  if (Settings->webserver && !strlen(SettingsText(SET_WEBPWD))) { return PSTR("Set WebPassword first"); }
+  // A retained MQTT message, which comes in at every connect, must not reset the Pi each time.
+  if (Con.mqtt_ms && (millis() - Con.mqtt_ms) < CON_RESET_QUIET_MS) { return PSTR("Too soon after connecting to MQTT"); }
   return nullptr;
 }
 
@@ -571,9 +573,7 @@ void CmndConReset(void) {
     return;
   }
   Con.resets++;
-  char source[TOPSZ];
-  AddLog(LOG_LEVEL_INFO, PSTR("CON: Resetting the Pi, asked by %s"),
-         GetTextIndexed(source, sizeof(source), TasmotaGlobal.last_source, kCommandSource));
+  AddLog(LOG_LEVEL_INFO, PSTR("CON: Resetting the Pi"));
   ResponseCmndDone();
 }
 

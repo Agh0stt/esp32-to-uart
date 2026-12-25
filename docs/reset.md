@@ -41,7 +41,12 @@ Before you connect the wire, measure from its hole to ground with the Pi on. Up 
 like a 10 kΩ pull-up to 5 V with about 18 kΩ to ground. The Compute Module 5,
 which has the same power chip, has that 10 kΩ to 5 V on its power button. At
 5.5 V, the most USB allows, it would be 3.5 V. It should be the same with the Pi 5
-forced off, as long as the 5 V stays on, but nobody has measured that.
+forced off, because the 5 V stays on, but there is no reading of that. If the 18 kΩ
+were missing in that state, J2 would go to 5 V through 10 kΩ, about 0.1 mA into
+GPIO5: above the datasheet's voltage limit, though far too little current to heat
+anything. So measure J2 once more with the Pi 5 forced off. If it is over 3.6 V,
+put an N-channel MOSFET such as a BSS138 in the white wire: source to GPIO5,
+drain to J2, gate to the SuperMini's 3V3.
 
 ## Raspberry Pi 5
 
@@ -53,11 +58,10 @@ let go for 3 seconds, and press it briefly to start again. Raspberry Pi gives
 Check J2 with a meter before you connect it: the round hole should be joined to
 ground, for example pin 6, and the square one not.
 
-The second press needs the adapter to have power while the Pi 5 is off.
-Raspberry Pi says that 5 V stays on for HATs when all the Pi's other supplies are
-off, but not in so many words for a forced power-off on a Pi 5. **Try it on the
-bench:** if pin 2 loses its 5 V, the Pi stays off until someone presses its
-button.
+The second press needs the adapter to have power while the Pi 5 is off. Raspberry
+Pi's HAT+ specification says that the 5 V on the header stays on in both of the
+Pi's off states, until it is unplugged. It doesn't mention a forced power-off by
+name, so that is one to check on the bench.
 
 With `ConResetMode 1` a Pi 5 would only see a short press, which asks it to shut
 down.
@@ -70,17 +74,19 @@ to ground and to 3.3 V: close to zero to 3.3 V means a supply.
 
 ## Who can do it
 
-It works without any setup, so it matters who can send the command:
+It is on from the start, but it **refuses until `WebPassword` is set**, wherever it
+is sent from. Without one, anyone on the network could send it. After that:
 
 | From | |
 |---|---|
-| USB | anyone with the cable in their hand |
-| the web page and its `cm?cmnd=` address | only once `WebPassword` is set |
+| USB | anyone with the board in their hand |
+| the web page and its `cm?cmnd=` address | whoever has the password |
 | MQTT, if you set up a broker | anyone who may publish to the adapter's topic |
 | the console port, conserver, telnet | nobody. What is typed there goes to the Pi |
 
 Without a `WebPassword`, someone who opens the adapter's page can still set one
-and then use it, so set your own first. `ConResetMode 0` turns the command off.
+and then use it, so set your own when you set up the adapter. `WebServer 0` turns
+the page off, and then no password is needed. `ConResetMode 0` turns the command off.
 
 ## When it doesn't happen
 
@@ -91,7 +97,7 @@ loses its Wi-Fi or is being updated.
 * Only `ConReset 1` does it. `ConReset` alone says whether it would.
 * A second one is refused while the first is under way, and so is one while the
   adapter is about to restart.
-* From MQTT it is refused for 10 seconds after connecting. A retained `ConReset`
+* It is refused for 10 seconds after connecting to MQTT. A retained `ConReset`
   message, which the broker repeats at every connection, therefore does nothing.
 
 ## Where this comes from
@@ -106,6 +112,6 @@ loses its Wi-Fi or is being updated.
 | Compute Module 5: 10 kΩ to 5 V, held for more than 5 seconds | [CM5 datasheet](https://pip.raspberrypi.com/documents/RP-008180-DS), `PWR_BUT` |
 | Zero: RUN is pulled up to 3.3 V | [Arduino forum](https://forum.arduino.cc/t/reseting-the-rpi-zero/1009274) |
 | ESP32-C3: input limit; GPIO5 has no pull-up and no pulse at power-up | [datasheet](https://documentation.espressif.com/esp32-c3_datasheet_en.html), tables 5-4 and 2-2 |
-| 5 V stays on with the Pi's other supplies off | [`POWER_OFF_ON_HALT`](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration) |
+| 5 V stays on while the Pi is off | [HAT+ specification](https://pip.raspberrypi.com/documents/RP-008281-DS) |
 | 3B+: RUN and PEN on J2 | [raspberry.tips](https://raspberry.tips/en/raspberrypi-tutorials/raspberry-pi-reset-button) |
 | Zero W: which hole is RUN | **inferred** from the Zero 2 W's pad, which is in the same place as the square hole |
