@@ -1,0 +1,36 @@
+# Settings for the adapter, one command per line. Lines with # are comments:
+# don't send those. Copy this file to config/<name>.txt and fill it in there:
+# git ignores everything in config/ but this example, so that passwords stay
+# out of the repository.
+
+# --- Wi-Fi and name ---
+Backlog SSID1 your-wifi-name; Password1 your-wifi-password
+Hostname examplepi-console
+WebPassword a-long-password
+
+# --- clock, so that syslog lines carry the right time ---
+NtpServer1 pool.ntp.org
+# Timezone 99 with TimeStd and TimeDst sets daylight saving: see Tasmota's docs
+Timezone +00:00
+
+# --- who may connect to the console: addresses or networks, up to 8 ---
+ConAllow 192.0.2.10
+ConPort 4001
+# 1 telnet, for conserver and telnet; 0 raw, for nc
+ConProtocol 1
+# 0 only listens and never types at the Pi
+ConWrite 1
+
+# --- syslog ---
+LogHost 192.0.2.10
+LogPort 514
+ConSyslog 1
+# the host name on the console's messages: use the Pi's
+ConName examplepi
+
+# --- if the Pi powers the adapter ---
+# Tasmota takes seven quick power cycles as "forget all settings", and several
+# quick restarts as a boot loop to recover from. A Pi being switched on and off
+# must not trigger either.
+SetOption65 1
+SetOption36 0
