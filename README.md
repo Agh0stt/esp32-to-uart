@@ -151,6 +151,7 @@ or an update. [docs/reset.md](docs/reset.md) has the rest.
 | [docs/setup.md](docs/setup.md) | setting up the adapter, conserver and rsyslog |
 | [firmware/](firmware/README.md) | the driver, its commands, build, flash and tests |
 | [config/example.txt](config/example.txt) | adapter settings with placeholders |
+| [scripts/prepare_boards.py](scripts/prepare_boards.py) | writes the firmware to one board after another and joins them to the Wi-Fi: [how](docs/setup.md#many-adapters) |
 | [scripts/draw_wiring.py](scripts/draw_wiring.py) | draws the diagrams: `uv run scripts/draw_wiring.py` |
 
 ## Related

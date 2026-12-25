@@ -34,6 +34,44 @@ address.
 `Breaks` usually means the speed is wrong; `Rx` staying at 0 with the Pi booting means
 the yellow wire or the Pi's settings.
 
+### Many adapters
+
+[scripts/prepare_boards.py](../scripts/prepare_boards.py) does the first steps for
+one board after another, on Linux:
+
+```
+cp config/site-example.txt config/mysite.txt     # then fill in the Wi-Fi name and syslog server
+uv run scripts/prepare_boards.py config/mysite.txt
+```
+
+Plug in one SuperMini, with no wires on it. For each board the script:
+
+1. reads three short pieces of the flash to see what is on it. A board as sold, or
+   an empty one, is erased and gets the full image. A board with an older release of
+   this firmware gets the two images that keep its settings. A board that is up to
+   date is not written. **Anything else stops the script**, with nothing written;
+2. checks what it wrote against the image's SHA-256;
+3. joins the Wi-Fi and sets `LogHost`, `LogPort` and `SysLog 2`, if they differ;
+4. prints one row with the board's name, MAC and address, and adds it to
+   `config/mysite.boards.tsv`, which git ignores.
+
+Then it waits for the next board. A board in that list is not done again, unless you
+name it with `--mac`. With two boards plugged in that aren't in the list, it stops
+and doesn't choose. `--dry-run` says what it would do and writes nothing; the board
+still restarts once.
+
+* **The Wi-Fi password** comes from the connection that NetworkManager has saved for
+  that network, and is asked for if there is none. It is never shown, written to a
+  file or passed as an argument. Tasmota logs each command it is given, so the
+  script turns syslog off before it sends the password, and on again after.
+* **`ConAllow` is left alone.** A new board lets nobody in. Set `ConAllow`,
+  `WebPassword`, `Hostname` and `ConName` per board, as above.
+* The images come from this repository's `firmware-<release>` branch, and are
+  checked against the SHA-256 in the script.
+* **Tested** on one SuperMini that was already set up: recognised, not written, no
+  setting changed. **Not tested yet:** a board as sold, an older release, and the
+  first join.
+
 ## 2. conserver
 
 ```
