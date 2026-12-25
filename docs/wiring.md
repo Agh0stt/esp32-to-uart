@@ -11,8 +11,7 @@ on the model:
 | 3B+ | 40-pin header | RUN, on J2 | [wiring-pi3bplus.svg](images/wiring-pi3bplus.svg) |
 | 4 | 40-pin header | RUN, on J2 | [wiring-pi4.svg](images/wiring-pi4.svg) |
 | 5 | J16, the UART connector between the HDMI ports | J2, a power button | [wiring-pi5.svg](images/wiring-pi5.svg) |
-| Zero W | 40-pin header | RUN hole | [wiring-zero-w.svg](images/wiring-zero-w.svg) |
-| Zero 2 W | 40-pin header | RUN pad underneath | [wiring-zero-2-w.svg](images/wiring-zero-2-w.svg) |
+| Zero W, Zero 2 W | 40-pin header | RUN, a hole or a pad underneath | [wiring-zero.svg](images/wiring-zero.svg) |
 
 **TX and RX cross over.** Each board's TX goes to the other board's RX. Both
 sides are 3.3 V, so there is no level shifter. Neither side takes 5 V on these
@@ -59,7 +58,7 @@ The reset wire, white from GPIO5, goes to a different place on each model:
 * **It has no power pin**, only ground and two signals, so 5 V comes from the
   GPIO header.
 * **It has no flow control** either.
-* The reset wire goes to J2 [through a BSS138](reset.md#raspberry-pi-5).
+* The reset wire goes to [the square hole of J2](reset.md#raspberry-pi-5).
 * Another make of cable can have other colours. With the Pi on and nothing else
   connected, pin 3 (TX) sits at about 3.3 V.
 
@@ -73,19 +72,6 @@ The reset wire, white from GPIO5, goes to a different place on each model:
 * The adapter starts together with the Pi and restarts, with an empty buffer,
   whenever the Pi loses power. A crash, a reboot or a shutdown that leaves the
   5 V on doesn't affect it. [What it can miss](#what-the-adapter-can-miss) is below.
-
-### Alternative: its own USB supply
-
-![Wiring with its own USB supply](images/wiring-usb-power.svg)
-
-Worth it when the first moments after power-on matter, or when the buffer has to
-outlive the Pi's power. On a Pi 5, use the UART connector's three wires.
-
-* **Leave 5V and 3V3 on the SuperMini empty.**
-* **1 kΩ in the yellow and in the orange wire.** With two supplies, one board can
-  be off while the other still drives a wire at 3.3 V, and that current goes in
-  through the switched-off board's pin. The resistors keep it to about 3 mA and
-  make no difference to the signal at 115200 baud.
 
 ## What the adapter can miss
 
@@ -132,7 +118,6 @@ leaves GPIO4 unconnected. `ConResetMode 0` turns the reset off.
 | The cable's colours | [Debug Probe](https://www.raspberrypi.com/documentation/microcontrollers/debug-probe.html) |
 | Which end of it is pin 1 | **worked out here**, from Raspberry Pi's photograph of the board and the footprint of JST's BM03B-SRSS-TB. Not checked on a board; the plug fits only one way, so it matters only if you go by position |
 | SuperMini pin order, boot straps, ROM output on GPIO21 | [esp32-to-gps](https://github.com/mithro/esp32-to-gps/blob/main/docs/wiring.md) |
-| The resistors | worked out here: (3.3 V − 0.6 V) / 1 kΩ = 2.7 mA |
 
 The boards in the diagrams are drawn by `scripts/draw_wiring.py`, not
 photographs. Outlines, headers and the SuperMini are to scale. The other parts

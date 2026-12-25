@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1960 1686" width="1960" height="1686" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="Raspberry Pi Zero W: red wire, Pi pin 2 (5 V)  →  5V; black wire, Pi pin 6 (ground)  —  G; yellow wire, Pi pin 8 (TXD)  →  GPIO3 (RX); orange wire, Pi pin 10 (RXD)  ←  GPIO4 (TX); green wire, Pi pin 11 (RTS)  →  GPIO0 (CTS); blue wire, Pi pin 36 (CTS)  ←  GPIO1 (RTS); white wire, hole marked RUN  ←  GPIO5"><title>Raspberry Pi Zero W</title><rect width="1960" height="1686" fill="#fff"/>
-<text x="60.0" y="66.0" font-size="42" font-weight="700" fill="#1a1a2e" text-anchor="start">Raspberry Pi Zero W</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1960 1686" width="1960" height="1686" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="Raspberry Pi Zero W and Zero 2 W: red wire, Pi pin 2 (5 V)  →  5V; black wire, Pi pin 6 (ground)  —  G; yellow wire, Pi pin 8 (TXD)  →  GPIO3 (RX); orange wire, Pi pin 10 (RXD)  ←  GPIO4 (TX); green wire, Pi pin 11 (RTS)  →  GPIO0 (CTS); blue wire, Pi pin 36 (CTS)  ←  GPIO1 (RTS); white wire, RUN  ←  GPIO5"><title>Raspberry Pi Zero W and Zero 2 W</title><rect width="1960" height="1686" fill="#fff"/>
+<text x="60.0" y="66.0" font-size="42" font-weight="700" fill="#1a1a2e" text-anchor="start">Raspberry Pi Zero W and Zero 2 W</text>
 <text x="60.0" y="106.0" font-size="25" font-weight="400" fill="#5a606a" text-anchor="start">Seven wires: power from the Pi, the console, flow control and reset.</text>
 <rect x="1440.0" y="200.0" width="292.8" height="234.0" rx="8.0" fill="#1f2430" stroke="#0b0d12" stroke-width="2.5"/>
 <rect x="1656.1" y="258.5" width="96.2" height="117.0" rx="10.0" fill="#b9bdc5" stroke="#0b0d12" stroke-width="1.5"/>
@@ -123,7 +123,7 @@
 <circle cx="926.2" cy="939.0" r="9.0" fill="#9aa0a6" stroke="#0b0d12" stroke-width="1.2"/>
 <text x="298.8" y="1012.5" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">1</text>
 <text x="926.2" y="1012.5" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">39</text>
-<text x="749.0" y="1098.5" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">Raspberry Pi Zero W</text>
+<text x="749.0" y="1098.5" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">Zero W or Zero 2 W</text>
 <text x="749.0" y="1133.6" font-size="22" font-weight="400" fill="#fff" text-anchor="middle">seen from above</text>
 <rect x="915.2" y="994.0" width="22.0" height="22.0" rx="0.0" fill="#e8c25a" stroke="#0b0d12" stroke-width="1.5"/>
 <circle cx="926.2" cy="1005.0" r="5.0" fill="#fff" stroke="#0b0d12" stroke-width="1.0"/>
@@ -154,7 +154,7 @@
 <rect x="1044.8" y="816.0" width="520.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
 <rect x="1046.3" y="817.5" width="88.0" height="37.0" rx="6.0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
 <text x="1089.8" y="843.5" font-size="21" font-weight="700" fill="#111" text-anchor="middle">white</text>
-<text x="1148.8" y="844.0" font-size="23" font-weight="600" fill="#1a1a2e" text-anchor="start">hole marked RUN  ←  GPIO5</text>
+<text x="1148.8" y="844.0" font-size="23" font-weight="600" fill="#1a1a2e" text-anchor="start">RUN  ←  GPIO5</text>
 <circle cx="1710.1" cy="217.9" r="12.5" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
 <circle cx="926.2" cy="1005.0" r="12.5" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
 <rect x="510.0" y="480.0" width="520.0" height="40.0" rx="7.0" fill="#fff" stroke="#1a1a2e" stroke-width="2.2"/>
@@ -204,7 +204,7 @@
 <text x="84.0" y="1429.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">TX and RX cross over, and so do RTS and CTS: each output goes to the other board’s input.</text>
 <text x="84.0" y="1464.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Take the red and white wires off before you plug USB into the SuperMini: the Pi and the computer would feed each other.</text>
 <text x="84.0" y="1499.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Red goes to the 5V pad, never to 3V3 or a GPIO: 5 V destroys them.</text>
-<text x="84.0" y="1534.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White goes to the RUN hole that is not ground. That should be the square one: check with a meter against pin 6.</text>
+<text x="84.0" y="1534.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">White: on a Zero W, the square hole marked RUN. On a Zero 2 W, the RUN pad in the same place on the underside.</text>
 <text x="84.0" y="1569.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Green and blue also need three lines in the Pi’s config.txt: see docs/flow-control.md.</text>
 <text x="84.0" y="1604.0" font-size="24" font-weight="400" fill="#1a1a2e" text-anchor="start">Wire it with the Pi off. For a listen-only adapter, leave out the orange, green and white wires.</text>
 <text x="60.0" y="1660.0" font-size="22" font-weight="400" fill="#5a606a" text-anchor="start">Drawn for github.com/mithro/esp32-to-uart. Not tested on hardware yet.</text>

@@ -30,7 +30,7 @@
 #define CON_RTS_PIN             1
 #define CON_RESET_PIN           5          // to the Pi's RUN, or its power button on a Pi 5
 #define CON_RESET_MS            200        // how long RUN is held low
-#define CON_BUTTON_OFF_MS       10000      // Pi 5: held this long, its button forces the power off
+#define CON_BUTTON_OFF_MS       8000       // Pi 5: held for more than 5 s, its button forces the power off
 #define CON_BUTTON_WAIT_MS      3000       // then let go
 #define CON_BUTTON_ON_MS        300        // and pressed again to start it
 #define CON_RESET_QUIET_MS      10000      // after connecting to MQTT, when retained messages come in

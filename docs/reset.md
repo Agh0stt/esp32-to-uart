@@ -12,21 +12,43 @@ the SD card can lose data**. Try `sudo reboot` or
 |---|---|---|
 | 3B+ | J2, the hole printed **RUN**, under the PoE pins. Leave **PEN** empty | |
 | 4 | J2, the hole printed **RUN**, between the display connector and the USB-C socket. Leave **GLOBAL_EN** empty: it carries 5 V | |
-| Zero W | the **RUN** hole that isn't ground, under pins 37 and 39 | |
+| Zero W | the square hole marked **RUN**, under pin 39 | |
 | Zero 2 W | the **RUN** pad on the underside, behind pin 39 | |
-| 5 | J2, beside the USB-C socket: the **square** hole, **through a BSS138** | `ConResetMode 5` |
+| 5 | J2, beside the USB-C socket: the **square** hole | `ConResetMode 5` |
 
 The drawings are in [wiring.md](wiring.md).
 
-Take the white wire off whenever the adapter has no power but the Pi does. An
-unpowered ESP32 can pull RUN low, and the Pi would stay in reset.
+**Take the white wire off together with the red one.** An ESP32 without power
+pulls the wire low, which would hold the Pi in reset, or force a Pi 5 off.
+
+## No transistor needed
+
+GPIO5 only pulls low, so what matters is the voltage it sees when it lets go. The
+ESP32-C3 takes its own supply plus 0.3 V, about 3.6 V:
+
+| Raspberry Pi | Voltage | How sure |
+|---|---|---|
+| 4 | 3.3 V | Raspberry Pi's schematics say so |
+| 5, J2 | about 3.3 to 3.5 V | measured by someone else, on one board, and it fits Raspberry Pi's own figures: see below |
+| Zero W | 3.3 V | reported by users |
+| 3B+, Zero 2 W | 3.3 V | **inferred**: RUN is the processor's own reset pin, a 3.3 V part |
+
+Before you connect the wire, measure from its hole to ground with the Pi on. Up to
+3.6 V is fine. If it is more, don't connect it.
+
+**Pi 5:** the test point next to J2, TP42, reads 3.48 V when the 5 V supply is at
+5.43 V, and 3.33 V when it is at 5.20 V. Both are 64% of the supply, so J2 looks
+like a 10 kΩ pull-up to 5 V with about 18 kΩ to ground. The Compute Module 5,
+which has the same power chip, has that 10 kΩ to 5 V on its power button. At
+5.5 V, the most USB allows, it would be 3.5 V. It should be the same with the Pi 5
+forced off, as long as the 5 V stays on, but nobody has measured that.
 
 ## Raspberry Pi 5
 
 The Pi 5 has no RUN hole. J2 is a second power button, so `ConResetMode 5` does
-what you would do by hand: hold it for 10 seconds, which forces the power off,
-let go for 3 seconds, and press it briefly to start again. Raspberry Pi doesn't
-give the time it has to be held, so 10 seconds still has to be tried out.
+what you would do by hand: hold it for 8 seconds, which forces the power off,
+let go for 3 seconds, and press it briefly to start again. Raspberry Pi gives
+"more than 5 seconds" for the Compute Module 5.
 
 Check J2 with a meter before you connect it: the round hole should be joined to
 ground, for example pin 6, and the square one not.
@@ -39,18 +61,6 @@ button.
 
 With `ConResetMode 1` a Pi 5 would only see a short press, which asks it to shut
 down.
-
-J2's voltage isn't documented, and the ESP32-C3 takes 3.3 V at most. The BSS138,
-an N-channel MOSFET, keeps the two apart:
-
-| BSS138 | to |
-|---|---|
-| gate | the SuperMini's 3V3 pad |
-| source | GPIO5 |
-| drain | J2, square hole |
-
-Pulling GPIO5 low turns it on and connects J2 to ground. With GPIO5 let go, or
-the adapter off, it is open. A 2N7002 works in its place.
 
 **TP2**, a test point on the underside near the USB-C corner, may be the Pi 5's
 real RUN line. That is unconfirmed, and another source has it as a 3.3 V supply,
@@ -92,7 +102,10 @@ loses its Wi-Fi or is being updated.
 | Zero 2 W: the RUN pad and "connect to GND to reset" | [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/computers/zero.html) |
 | Pi 5: J2, what a press and a long press do | [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html) |
 | Pi 5: the round hole of J2 is ground | **read from a photograph**, [pi5-boardview](https://github.com/dpetzel/pi5-boardview): it is joined to the copper around it, and the square one has a track of its own. Not metered |
+| Pi 5: TP42 and the 5 V rail | [test point readings](https://rpi.dpetzel.info/pi5/rev-1.0/test-points/), one person's, on one board. That TP42 is J2 is read from the photograph |
+| Compute Module 5: 10 kΩ to 5 V, held for more than 5 seconds | [CM5 datasheet](https://pip.raspberrypi.com/documents/RP-008180-DS), `PWR_BUT` |
+| Zero: RUN is pulled up to 3.3 V | [Arduino forum](https://forum.arduino.cc/t/reseting-the-rpi-zero/1009274) |
+| ESP32-C3: input limit; GPIO5 has no pull-up and no pulse at power-up | [datasheet](https://documentation.espressif.com/esp32-c3_datasheet_en.html), tables 5-4 and 2-2 |
 | 5 V stays on with the Pi's other supplies off | [`POWER_OFF_ON_HALT`](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration) |
 | 3B+: RUN and PEN on J2 | [raspberry.tips](https://raspberry.tips/en/raspberrypi-tutorials/raspberry-pi-reset-button) |
-| 3B+, Zero W, Zero 2 W: RUN is 3.3 V | **inferred**: it goes to the processor's own reset pin, which is a 3.3 V part. Measure it before you connect it: at most 3.3 V to ground with the Pi on |
 | Zero W: which hole is RUN | **inferred** from the Zero 2 W's pad, which is in the same place as the square hole |

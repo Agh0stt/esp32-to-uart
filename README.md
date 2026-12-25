@@ -39,7 +39,7 @@ red wire is on**: the two supplies would feed each other.
 | orange | 4 (GPIO4, TX) | pin 10, RXD | J16 pin 1, RX |
 | green | 0 (GPIO0, CTS) | pin 11, RTS | |
 | blue | 1 (GPIO1, RTS) | pin 36, CTS | |
-| white | 5 (GPIO5) | RUN | J2 square hole, through a BSS138 |
+| white | 5 (GPIO5) | RUN | J2, square hole |
 
 Green and blue are [flow control](docs/flow-control.md), which also needs three
 lines in the Pi's `config.txt`. White is [reset](docs/reset.md).
@@ -62,13 +62,12 @@ JST-SH to 0.1 inch, has these colours. It needs
 [no line in `config.txt`](docs/raspberry-pi.md#raspberry-pi-5). It has no pins for
 flow control. For reset, also set `ConResetMode 5`.
 
-### Raspberry Pi Zero W
+### Raspberry Pi Zero W and Zero 2 W
 
-![Wiring of a Raspberry Pi Zero W](docs/images/wiring-zero-w.svg)
+![Wiring of a Raspberry Pi Zero W or Zero 2 W](docs/images/wiring-zero.svg)
 
-### Raspberry Pi Zero 2 W
-
-![Wiring of a Raspberry Pi Zero 2 W](docs/images/wiring-zero-2-w.svg)
+The two differ only in RUN: a hole on the Zero W, a pad in the same place on the
+underside of the Zero 2 W.
 
 ## What it can miss
 
