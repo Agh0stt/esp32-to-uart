@@ -8,7 +8,7 @@ for the adapter.
 
 Plug the SuperMini into a computer over USB, with the red wire off, and open
 its serial port with any terminal program at 115200 baud. Or join the
-`tasmota-...` Wi-Fi network it opens when it has no settings, and use the web
+`uart-...` Wi-Fi network it opens when it has no settings, and use the web
 page's console.
 
 [config/example.txt](../config/example.txt) has every command. The ones it

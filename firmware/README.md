@@ -17,8 +17,8 @@ Checked in the source of Tasmota 16.1.0:
 * It keeps nothing from before a client connects or while the Wi-Fi is down.
 * Its allow list takes one address, and is forgotten at a restart.
 
-`driver/xdrv_41_0_console_bridge.ino` takes that bridge's place. Tasmota's own
-files are not changed.
+`driver/xdrv_41_0_console_bridge.ino` takes that bridge's place. One of
+Tasmota's own files is changed, [for USB](#usb-stays-on).
 
 | File | Does |
 |---|---|
@@ -30,9 +30,19 @@ It always uses the ESP32-C3's UART1. Don't set up another serial device in Tasmo
 beside it.
 
 The driver opens the UART itself, on GPIO3 at 115200 8N1, before Tasmota starts:
-Tasmota alone would first wait up to 250 ms for a USB host and then read its
-settings. A task of its own reads the UART into the buffer. Every client, and syslog,
+Tasmota alone would first read its settings. A task of its own reads the UART into the buffer. Every client, and syslog,
 reads from there at its own pace, so a stalled one can't hold up the rest.
+
+## USB stays on
+
+As released, Tasmota looks for a USB host for 250 ms as it starts. If it sees none,
+it turns USB off until the next start. An adapter that a Pi powers has no host then,
+so its USB socket would be dead whenever you came to plug it in, and one behind a
+hub can be too slow to be seen. `build.py` takes that test out: one line in
+`tasmota.ino`. Version 0.1.0 still had it.
+
+If USB doesn't come up all the same, the chip's own loader always has it: take the
+other wires off, hold **BOOT** and plug USB in.
 
 ## Commands
 
@@ -74,7 +84,8 @@ uvx esptool --chip esp32c3 --port /dev/ttyACM0 read-flash 0 0x400000 backup.bin
 uvx esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0 firmware/dist/tasmota32c3-uart.factory.bin
 ```
 
-If the board isn't found, hold **BOOT**, press **RST** and let go of BOOT.
+If the board isn't found, hold **BOOT** while you plug it in. A board with a reset
+button can stay plugged in: hold **BOOT**, press **RST** and let go of BOOT.
 
 Later versions can go on over Wi-Fi, with `tasmota32c3-uart.bin` on the web
 page's *Firmware Upgrade*.

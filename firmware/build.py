@@ -10,8 +10,8 @@ SPDX-License-Identifier: Apache-2.0
     uv run firmware/build.py            # clone Tasmota (first time), add the driver, compile
     uv run firmware/build.py --clean    # wipe the .pio build directory first
 
-Tasmota itself is not changed: this copies in one driver, its header and the
-build settings. PlatformIO is pioarduino, the fork Tasmota builds with, run
+This copies in one driver, its header and the build settings, and changes one
+thing in Tasmota itself: see USB_FILE below. PlatformIO is pioarduino, the fork Tasmota builds with, run
 as `uv tool run --from pioarduino==6.2.0 pio`. The layout follows
 mithro/esp32-to-gps.
 """
@@ -49,6 +49,17 @@ OVERLAY = {
     "driver/xdrv_41_0_console_bridge.ino": "tasmota/tasmota_xdrv_driver/xdrv_41_0_console_bridge.ino",
 }
 
+# Tasmota looks for a USB host for 250 ms as it starts. If it sees none, it turns
+# the USB pins off until the next start and moves its console to GPIO20 and 21. An
+# adapter that a Pi powers would then have no USB for as long as it runs, and one
+# behind a hub may be too slow to be seen. Tasmota already skips the test on the
+# ESP32-S2; skip it here too, so that USB is always there.
+USB_FILE = "tasmota/tasmota.ino"
+USB_OLD = """#if SOC_USB_SERIAL_JTAG_SUPPORTED  // Not S2
+  for (uint32_t i = 0; i < 5; i++) {"""
+USB_NEW = """#if 0  // esp32-to-uart: keep USB on without a host, as on the S2
+  for (uint32_t i = 0; i < 5; i++) {"""
+
 
 def run(cmd: list[str], cwd: str | None = None) -> None:
     print("+", " ".join(cmd), flush=True)
@@ -67,9 +78,17 @@ def checkout() -> None:
     if git("rev-parse", "HEAD") != TASMOTA_SHA:
         run(["git", "fetch", "-q", "--depth", "1", "origin", TASMOTA_SHA], cwd=TREE)
         run(["git", "checkout", "-q", "--detach", TASMOTA_SHA], cwd=TREE)
+    run(["git", "checkout", "-q", "HEAD", "--", USB_FILE], cwd=TREE)
     changed = git("status", "--porcelain", "--untracked-files=no")
     if changed:
         raise SystemExit("The Tasmota checkout has changes this build did not make:\n" + changed)
+    path = os.path.join(TREE, USB_FILE)
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    if source.count(USB_OLD) != 1:
+        raise SystemExit(f"{USB_FILE} has changed: check how it turns USB off before building")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(source.replace(USB_OLD, USB_NEW))
 
 
 def main() -> None:
