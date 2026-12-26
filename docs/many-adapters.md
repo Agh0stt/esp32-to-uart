@@ -39,8 +39,9 @@ The addresses are examples: `192.0.2.10` is the console server as the adapters s
 
 ## Per adapter
 
-1. **Write the firmware**, with nothing but USB connected, and join the Wi-Fi:
-   [firmware/README.md](../firmware/README.md#write-it-to-a-supermini).
+1. **Write the firmware**, with nothing but USB connected, and join the Wi-Fi: by hand,
+   as in [firmware/README.md](../firmware/README.md#write-it-to-a-supermini), or with
+   [the script below](#step-1-with-a-script), which takes one board after another.
    Until step 3 the board lets nobody in, and has no web password.
 2. **Add a row to the sheet:** the adapter's name, its MAC address, an IP address, the
    site, and in *Console Of* the name of the Pi it is wired to.
@@ -60,6 +61,155 @@ The addresses are examples: `192.0.2.10` is the console server as the adapters s
 5. **Check it:** start the Pi, and attach with `console examplepi`. The boot log is
    there from the start, even if conserver connected later.
 
+## Step 1 with a script
+
+[scripts/prepare_boards.py](../scripts/prepare_boards.py) does step 1 for one board
+after another, on Linux:
+
+```
+cp config/site-example.txt config/mysite.txt     # then fill in the Wi-Fi name and syslog server
+uv run scripts/prepare_boards.py config/mysite.txt
+```
+
+Plug in one SuperMini, with no wires on it. For each board the script:
+
+1. lets the board run until it has been on USB for 11 seconds (see below, on
+   restarts), then reads three short pieces of the flash to see what is on it. A board
+   as sold, or one whose whole flash is empty, is erased and gets the full image. A
+   board with an older release of this firmware gets the two images that keep its
+   settings. **Anything else stops the script**, with nothing written;
+2. on a board that those three pieces say is up to date, has the chip hash (MD5) the
+   whole of both images. One that differs, as after a write that was cut short, is
+   written again. If both are right, nothing is written;
+3. checks the image files against their SHA-256 before writing, and has the chip hash
+   what was written;
+4. restarts the board through USB, and waits until Tasmota has started before it
+   sends anything. The board then has to answer `Status 2` as the release that is on
+   its flash, `16.1.0(uart-0.1.3)` after a write, or the script stops;
+5. joins the Wi-Fi, if the board has another name set for it or none: the password
+   first and then the name, each followed by a restart. `--rejoin` sends the
+   password also when the name is already right, for a changed password;
+6. sets `LogHost`, `LogPort` and `SysLog 2`, if they differ. `SysLog` is 2 on every
+   board the script finishes, whatever it was. gdoc2netcfg sets the same three again
+   in step 3 of [Per adapter](#per-adapter);
+7. prints one row with the board's name, MAC and address, and adds it to
+   `config/mysite.boards.tsv`, which git ignores. The MAC is what the sheet's row
+   needs.
+
+Then it waits for the next board. A board in that list is not done again, unless you
+name it with `--mac`. With two boards plugged in that aren't in the list, it stops
+and doesn't choose. `--dry-run` says what it would do and writes nothing; the board
+still restarts once.
+
+Ctrl-C while it waits for a board ends it. Ctrl-C in the middle of a board ends it with
+status 2, and that board has to be done again. If that was during a write, the board
+may not start until it has been.
+
+Run again, the script may refuse that board: a write that stopped before an image's
+first bytes were in place leaves a flash it doesn't recognise, and it writes nothing
+to one. Then write it by hand with esptool, with the images of the same release:
+
+* a board that was being updated and has settings to keep: the two images that leave
+  the settings where they are, the recovery image and the firmware.
+
+  ```
+  uvx esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x10000 tasmota32c3-safeboot.bin 0xe0000 tasmota32c3-uart.bin
+  ```
+
+* a new or empty board: the full image, `tasmota32c3-uart.factory.bin` at 0, as in
+  [firmware/README.md](../firmware/README.md#write-it-to-a-supermini). It **clears
+  the settings**.
+
+An interrupted write has only been tried in the unit tests, against a made-up chip,
+and the by-hand repair after one has not been tried on a board.
+
+The list is written beside the site file. Keep the site file in `config/`, or
+outside this repository: the script stops if git would not ignore the list.
+
+* **The site file** has the Wi-Fi name and the syslog server, and never the password.
+  * The name: 1 to 32 printable ASCII characters, with no `;`, `"` or `\`, no space
+    at either end, and not just `0`, `1` or `?`, which Tasmota takes as shortcuts.
+  * The syslog server: a name or an address of 2 to 64 letters, digits, `.`, `:` and
+    `-`, and a port from 2 to 65535. Tasmota takes a host or a port of `1` as "the
+    default".
+* **The Wi-Fi password** comes from the connection that NetworkManager has saved for
+  that network, and is asked for if there is none. It must be 8 to 64 printable ASCII
+  characters, with no `;` and no space at either end. It is never shown, written to a
+  file or passed as an argument. Tasmota logs each command it is given, so the
+  script first turns off `SysLog`, `WebLog` and `MqttLog`, shows nothing the board
+  prints while the password is sent, and turns them on again as they were after the
+  restart that empties the log. (Step 6 then sets `SysLog 2`.) The restart matters:
+  Tasmota keeps its log in memory also while the levels are 0, and sends all of it
+  to the syslog server the moment `SysLog` is turned on. Seen on one board.
+  * Each of `SysLog`, `WebLog`, `MqttLog` and `FileLog` has to answer first, with its
+    level or with Tasmota's "unknown command". A board that gives no answer for one
+    of them doesn't get the password. They are asked once more right before the
+    password goes, after any wait.
+  * **`FileLog` must be off already.** If it is on the script stops before it sends
+    anything: it could turn it off, but setting it back to 11 to 14 deletes the
+    board's log files. Send `FileLog 0` yourself, run the script, and set it again.
+  * The password and the name each go in a command of their own, never through
+    `Backlog`, which doesn't split its line at a `;` while a `{` before it has no
+    `}`. So `{` and `}` are fine in both.
+  * If something fails once the password may have been sent, also Ctrl-C, the script
+    restarts the board through USB, which empties the log in its memory, whether a
+    log was on or not. Then it turns the logs on again as they were. If it can't do
+    either, it stops with status 2 and says what to do by hand.
+* **Answers are read from the board's log over USB.** An answer left over from an
+  earlier question is dropped before the next one is asked. While MQTT is connected
+  Tasmota logs an answer as `MQT: stat/<topic>/RESULT = ...`; the script reads that
+  form too. That is from Tasmota's source: no board with MQTT has been tried.
+* **After a restart the script only listens** until Tasmota prints its `Info1` line.
+  On releases up to 0.1.1 a byte sent sooner leaves the USB console deaf, see
+  [firmware/README.md](../firmware/README.md#usb-stays-on). If the board doesn't
+  answer, the script resets it through USB once. `Info1` comes when the network is
+  up. A board with no Wi-Fi yet never prints it, so the script also goes on 5 seconds
+  after `Project uart - ... Version ...`, the last line Tasmota logs before it starts
+  to read the console. That is from Tasmota's source, and not tried on a board.
+* **Restarts are kept 11 seconds apart**, the first one 11 seconds after the board
+  appeared on USB. Tasmota takes restarts within 10 seconds of each other for a
+  loop: after the second it logs `FRC: Some settings have been reset (2)`, and from
+  the third on it does turn settings off.
+* **`ConAllow` is left alone.** A new board lets nobody in. Step 3 of
+  [Per adapter](#per-adapter) sets `ConAllow`, `WebPassword`, `Hostname` and
+  `ConName`; to set them by hand, see [setup.md](setup.md#1-the-adapter).
+* The images come from this repository's `firmware-<release>` branch, and are
+  checked against the SHA-256 in the script. **It writes release 0.1.3**, and knows
+  0.1.0 to 0.1.3. A board with a later release on it is one it doesn't recognise: it
+  stops, with nothing written.
+* **Which release answers.** Up to 0.1.2 the firmware answers `Status 2` with
+  `16.1.0(uart)`, from 0.1.3 with its release, `16.1.0(uart-0.1.3)`. The script takes
+  the first from a board whose flash holds 0.1.0 to 0.1.2, which only a `--dry-run`
+  leaves that way, and after a write only `(uart-0.1.3)`.
+* **Tested** on one SuperMini that was already set up, on 2026-12-26. The first four
+  were with the script as it was for the release it wrote then:
+  * with release 0.1.1 on it and the script still writing 0.1.1: recognised, not
+    written, no setting changed (`--dry-run`, and without);
+  * the update from 0.1.1 to 0.1.2: the two images written, the chip's MD5 of each
+    right, the fingerprints read back, and every setting the same before and after;
+  * `--rejoin` to the network it was already on, once on 0.1.1 and once on 0.1.2:
+    every log asked, logs off, password sent on its own, restart, logs on again,
+    same address. The syslog server got no line with the password. That was before
+    the last look at the logs was moved to after the wait;
+  * with release 0.1.2 on it: recognised, the chip's MD5 of both images right,
+    nothing written, no setting changed;
+  * the update from 0.1.2 to 0.1.3, with the script as it is now: 0.1.2 recognised,
+    the two images written, the chip's MD5 of each right, the fingerprints read
+    back, `16.1.0(uart-0.1.3)` answered over USB, and every setting the same before
+    and after. The board was back on the Wi-Fi at the same address, and its console
+    port took a connection from the console server's address.
+* **Not tested yet:** a board as sold or an empty one (erase, full image, first
+  join), so also the name sent after the password, the syslog settings being
+  written, and the wait for a board with no Wi-Fi; the update from 0.1.0 or 0.1.1
+  straight to 0.1.3; a board with 0.1.3 already on it (recognised, hashed, not
+  written); `--dry-run` and `--rejoin` since the script writes 0.1.3; a board
+  that doesn't get onto the Wi-Fi; a second site. Only in the unit tests, against a
+  made-up board: an image that was cut short being written again, Ctrl-C during a
+  write, `FileLog` or `MqttLog` being on, answers in the MQTT form, a name or
+  password with a brace, the last look at the logs coming after the wait, the
+  restart through USB when no log was on, and any other failure while the logs are
+  off, and a board that answers as another release than its flash holds.
+
 ## What gdoc2netcfg sets
 
 | Setting | Value |
@@ -77,15 +227,23 @@ needs something else.
 
 **For any other tool that configures Tasmota over HTTP:**
 
-* From 0.1.2, `/cm` needs no `Referer`. Before that, send one that names the adapter, or
-  set `SetOption128 1`.
+* From 0.1.2, `/cm` needs no `Referer` on a board that got the full image. Before
+  that, send one that names the adapter, or set `SetOption128 1`. A board that was
+  updated from an older release keeps its settings, this one too: seen on one
+  SuperMini, which on 0.1.3 still had `SetOption128` off and gave an empty answer
+  without a `Referer`.
 * With a web password set, every request needs it, `Status` too.
 * **Up to 0.1.2, passwords end up in the log**, and in syslog. `WebPassword2` and
   `MqttPassword2` answer with asterisks, but the command itself is still kept at
   `SysLog 3` and up, or when it is typed over USB. The log is also kept while `SysLog` is 0
   and sent when it is turned on. So set passwords with `SysLog 0`, restart, and only
   then turn `SysLog` on. From 0.1.3 the firmware
-  [leaves passwords out](../firmware/README.md#passwords-stay-out-of-the-log).
+  [leaves passwords out](../firmware/README.md#passwords-stay-out-of-the-log). Tested
+  on one SuperMini with 0.1.3, on 2026-12-26, with `WebPassword` typed over USB while
+  `SysLog` was 0: the USB log and the web page's console showed `WebPassword ****`
+  and the answer `****`, and nothing reached the syslog server when `SysLog` was
+  turned on after a restart. The other password commands, and one sent over HTTP
+  or MQTT, were not tried on a board.
 
 ## Moving an adapter to another site
 

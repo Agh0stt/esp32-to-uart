@@ -56,6 +56,19 @@ such byte left the USB console printing but deaf to commands, until a reset thro
 Tested on one SuperMini with 0.1.2, on 2026-12-26: three times out of three, a command
 sent at the chip's first line was thrown away, and USB answered after `Info1`.
 
+How 0.1.1 and earlier go deaf, on the same board and day: it was restarted with
+`Restart 1` over the network, and one `Status 2` was sent over USB as the chip printed
+its first line (`ESP-ROM:`), before Tasmota had started. From then on the board still
+printed its log over USB, but answered no command there. The web page and the network
+went on working. Two more `Restart 1`, with nothing sent until Tasmota had printed its
+`Info1` line, did not bring it back. A reset through USB (`esptool` does one when it
+finishes) did, every time. Unplugging was not tried.
+
+[scripts/prepare_boards.py](../scripts/prepare_boards.py) also meets those releases,
+so after a restart it sends nothing until Tasmota has printed `Info1` (or, for a board
+with no Wi-Fi, 5 seconds after the `Project uart` line), and resets the board through
+USB once if it gets no answer.
+
 ## Settings sent just before a restart
 
 Tasmota saves its settings a second before it restarts. What is set in that second was

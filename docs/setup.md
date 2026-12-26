@@ -34,6 +34,13 @@ address.
 `Breaks` usually means the speed is wrong; `Rx` staying at 0 with the Pi booting means
 the yellow wire or the Pi's settings.
 
+### Many adapters
+
+[many-adapters.md](many-adapters.md) is the guide for a whole site. For its first
+step, writing the firmware and joining the Wi-Fi, there is a script that takes one
+board after another:
+[scripts/prepare_boards.py](many-adapters.md#step-1-with-a-script).
+
 ## 2. conserver
 
 ```
