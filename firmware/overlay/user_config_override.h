@@ -30,9 +30,8 @@
 #define DISABLE_REFERER_CHK             // SetOption128: commands over HTTP, as gdoc2netcfg sends them, without a Referer.
 #endif                                  // Set a WebPassword: without one, anyone on the network can send them.
 
-#undef  WIFI_SCAN_AT_RESTART
-#define WIFI_SCAN_AT_RESTART true       // SetOption56: start on the strongest access point, not on the last one.
-                                        // Such a scan doesn't find a hidden network: that needs SetOption56 0.
+// WIFI_SCAN_AT_RESTART (SetOption56) stays off: with it, Tasmota no longer tries another access
+// point when the one in use goes away. The bridge looks for the strongest one itself.
 
 #undef  APP_DISABLE_POWERCYCLE
 #define APP_DISABLE_POWERCYCLE true     // SetOption65: seven quick power cycles would forget all settings,

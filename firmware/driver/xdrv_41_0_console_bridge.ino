@@ -645,13 +645,20 @@ void ConWifi(void) {
       Settings->wifi_channel = WiFi.channel();
     }
   }
-  bool may = connected && Settings->flag3.use_wifi_rescan &&           // SetOption57
+  bool may = connected && !Wifi.scan_state &&
+             Settings->flag3.use_wifi_rescan &&                             // SetOption57
              !strlen(SettingsText(SET_APBSSID1 + Settings->sta_active)) &&  // no access point was chosen by hand
              !Wifi.config_type && !TasmotaGlobal.restart_flag && !TasmotaGlobal.ota_state_flag;
-  if (con_roam(&Con.roam, may, may ? WiFi.RSSI() : 0, TasmotaGlobal.uptime) && !Wifi.scan_state) {
-    AddLog(LOG_LEVEL_INFO, PSTR("CON: Weak Wi-Fi, %d dBm: looking for a stronger access point"), WiFi.RSSI());
-    Con.roams++;
-    Wifi.scan_state = 2;                   // WifiCheck() does the rest, and moves for 10 dB or more
+  int rssi = may ? WiFi.RSSI() : 0;
+  if (!con_roam(&Con.roam, may, rssi, TasmotaGlobal.uptime)) { return; }
+  Con.roams++;
+  AddLog(LOG_LEVEL_INFO, PSTR("CON: Wi-Fi at %d dBm, looking for a stronger access point"), rssi);
+  // As WifiCheck() does it: 2 and the call belong together, because the call reads the present
+  // access point and would crash without one. WifiCheck() does the rest later, and moves
+  // for a gain of more than 10 dB.
+  if (WL_CONNECTED == WiFi.status() && WiFi.BSSID()) {
+    Wifi.scan_state = 2;
+    WifiBeginAfterScan();
   }
 }
 

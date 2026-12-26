@@ -588,38 +588,71 @@ static inline void con_server_poll(con_server_t *s) {
 }
 
 /* ---------- a better access point ----------
- * Tasmota looks for a stronger access point every 44 minutes. A board that sits on a weak
- * one should not wait that long: look after half a minute, then after 5, 10, 20 and
- * 40 minutes more. Looking takes the radio off its channel for a few seconds, so never do
- * it here while the signal is good. */
+ * Tasmota starts on the access point it used last, however weak, and looks for a stronger
+ * one every 44 minutes. So look once soon after the start, and again while the signal is
+ * weak: after half a minute, then 5, 10, 20 and 40 minutes apart. Looking takes the radio
+ * off its channel for a few seconds, so a signal that wavers around the limit must not
+ * bring the next look closer: only ten minutes of a good one do. */
 #ifndef CON_WIFI_WEAK_DBM
-#define CON_WIFI_WEAK_DBM  (-70)
+#define CON_WIFI_WEAK_DBM  (-70)           // weaker than this is weak
 #endif
-#define CON_ROAM_FIRST_S   30u
+#ifndef CON_WIFI_GOOD_DBM
+#define CON_WIFI_GOOD_DBM  (-65)           // and stays so until it is at least this
+#endif
+#define CON_ROAM_START_S   10u
+#define CON_ROAM_WEAK_S    30u
 #define CON_ROAM_AGAIN_S   300u
 #define CON_ROAM_MAX_S     2400u
+#define CON_ROAM_GOOD_S    600u
 
 typedef struct {
-  uint32_t due_s;                          // when to look, if it stays weak until then
-  uint32_t wait_s;                         // and how long after that to look again
+  uint32_t start_s;                        // first connected
+  uint32_t look_s;                         // last look
+  uint32_t wait_s;                         // and how long after it the next one may come
+  uint32_t weak_s;                         // weak since
+  uint32_t good_s;                         // good since
+  bool     started;
+  bool     looked;                         // the look after the start is done
   bool     weak;
+  bool     good;
 } con_roam_t;
 
 /* Call this once a second. True: look for a stronger access point now. */
 static inline bool con_roam(con_roam_t *r, bool connected, int rssi, uint32_t now_s) {
-  if (!connected || rssi >= CON_WIFI_WEAK_DBM) {
-    r->weak = false;
+  if (!connected) {                        // a move is also a short disconnect: the waiting time stays
+    r->weak = r->good = false;
     return false;
   }
-  if (!r->weak) {
-    r->weak = true;
-    r->due_s = now_s + CON_ROAM_FIRST_S;
+  if (!r->started) {
+    r->started = true;
+    r->start_s = now_s;
+  }
+  if (!r->looked) {
+    if (now_s - r->start_s < CON_ROAM_START_S) { return false; }
+    r->looked = true;
+    r->look_s = now_s;
     r->wait_s = CON_ROAM_AGAIN_S;
+    return true;
+  }
+  if (rssi >= CON_WIFI_GOOD_DBM) {
+    r->weak = false;
+    if (!r->good) {
+      r->good = true;
+      r->good_s = now_s;
+    }
+    if (now_s - r->good_s >= CON_ROAM_GOOD_S) { r->wait_s = 0; }
     return false;
   }
-  if ((int32_t)(now_s - r->due_s) < 0) { return false; }
-  r->due_s = now_s + r->wait_s;
-  r->wait_s = r->wait_s * 2 > CON_ROAM_MAX_S ? CON_ROAM_MAX_S : r->wait_s * 2;
+  r->good = false;
+  if (!r->weak) {
+    if (rssi >= CON_WIFI_WEAK_DBM) { return false; }
+    r->weak = true;
+    r->weak_s = now_s;
+  }
+  if (now_s - r->weak_s < CON_ROAM_WEAK_S || now_s - r->look_s < r->wait_s) { return false; }
+  r->look_s = now_s;
+  r->wait_s = r->wait_s < CON_ROAM_AGAIN_S ? CON_ROAM_AGAIN_S
+            : r->wait_s * 2 > CON_ROAM_MAX_S ? CON_ROAM_MAX_S : r->wait_s * 2;
   return true;
 }
 

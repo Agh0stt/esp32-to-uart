@@ -96,24 +96,24 @@ logged. So is one that a rule or a script keeps under another name.
 ## The strongest access point
 
 As released, Tasmota goes back to the access point it used last when it starts, however
-weak that is now, and looks for a better one every 44 minutes. From 0.1.4:
+weak that is now, and looks for a better one every 44 minutes. From 0.1.4 it also looks:
 
-* **At the start** it looks first, and takes the strongest one (`SetOption56 1`). Only a
-  board that is set up new gets this. After an update, send `SetOption56 1` once.
-* **While the signal is weaker than -70 dBm** for half a minute it looks again, then after 5,
-  10, 20 and 40 minutes more. It moves for a gain of more than 10 dB. The log says
-  `CON: Weak Wi-Fi`. With a better signal nothing changes, so a good connection isn't
-  disturbed. `SetOption57 0` turns this off, together with Tasmota's own 44 minutes.
-* **After a move** it remembers the new access point, not the one before.
+* **after a start**, 10 seconds after it is on the Wi-Fi;
+* **while the signal is weak**, less than -70 dBm for half a minute: at most every 5 minutes at
+  first, then every 10, 20 and 40. Ten minutes of a good signal (-65 dBm or more) start that over.
 
-What the Pi prints meanwhile stays in the buffer. An access point chosen by hand
-(`BSSId`) is left alone.
+It moves for a gain of more than 10 dB, and then remembers the new access point, not the
+one before. The log says `CON: Wi-Fi at -83 dBm, looking for a stronger access point`.
 
-**A hidden network needs `SetOption56 0`:** the look at the start doesn't find one, and the
-board would never connect.
+What the Pi prints meanwhile stays in the buffer. `SetOption57 0` turns all of this off, and
+Tasmota's own 44 minutes with it. An access point chosen by hand (`BSSId`) is left alone.
 
-The rules for when to look are tested on a PC. The emulator has no Wi-Fi, so the moves
-themselves have not been seen with this release yet.
+**Leave `SetOption56` off.** It makes Tasmota look before it connects, but then, going by
+its source, a board whose access point goes away may not change to another one in reach. It
+also never finds a hidden network.
+
+The rules for when to look are tested on a PC. The emulator has no Wi-Fi, so a move
+has not been seen on a board with this release yet.
 
 ## Which release
 
