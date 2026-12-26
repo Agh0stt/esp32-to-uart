@@ -1,0 +1,15 @@
+# One site's settings for scripts/prepare_boards.py. Copy this file to
+# config/<site>.txt and fill it in there: git ignores everything else in
+# config/, so that names and addresses stay out of the repository.
+#
+# There is no line for the Wi-Fi password, on purpose. The script takes it from
+# the connection NetworkManager has saved on the computer, or asks for it.
+
+# the Wi-Fi network the adapters join
+ssid = your-wifi-name
+# where they send syslog, by address
+loghost = 192.0.2.10
+logport = 514
+# the saved NetworkManager connection to take the password from, if it isn't
+# called the same as the ssid
+# nm-connection = your-wifi-name

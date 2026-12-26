@@ -8,3 +8,4 @@ __pycache__/
 # your own settings: never commit WiFi names, passwords or addresses
 config/*
 !config/example.txt
+!config/site-example.txt

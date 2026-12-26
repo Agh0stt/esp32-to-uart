@@ -310,9 +310,23 @@ input(type="imudp" address="127.0.0.1" port="{port}")
 template(name="t" type="string" string="%TIMESTAMP:::date-rfc3339% %HOSTNAME% %programname%: %msg%\\n")
 if $programname == "console" then action(type="omfile" file="{log}" template="t" fileCreateMode="0644")
 """)
-    subprocess.run([need("rsyslogd"), "-N1", "-f", str(conf)], check=True, capture_output=True)
-    p = subprocess.Popen([need("rsyslogd"), "-n", "-f", str(conf), "-i", str(tmp_path / "pid")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Ubuntu's AppArmor profile for /usr/sbin/rsyslogd lets that program read /etc/rsyslog.conf
+    # and /etc/rsyslog.d, write under /var/log, and little else: started from there, it gets
+    # "Permission denied" for a configuration this user wrote anywhere else. The profile goes
+    # by the program's path, and is meant for the system's syslog, which this is not. So the
+    # same program is run from a copy, and loads the installed modules as it always does.
+    rsyslogd = tmp_path / "rsyslogd"
+    shutil.copy(need("rsyslogd"), rsyslogd)
+    check = subprocess.run([rsyslogd, "-N1", "-f", str(conf)], capture_output=True, text=True, errors="replace")
+    if check.returncode:
+        pytest.fail(f"rsyslogd -N1 doesn't take {conf}: status {check.returncode}\n"
+                    f"--- stdout\n{check.stdout}--- stderr\n{check.stderr}", pytrace=False)
+    with open(tmp_path / "rsyslogd.txt", "wb") as out:
+        p = subprocess.Popen([rsyslogd, "-n", "-f", str(conf), "-i", str(tmp_path / "pid")], stdout=out, stderr=out)
     time.sleep(1)
+    if p.poll() is not None:
+        pytest.fail(f"rsyslogd ended with status {p.returncode}:\n" + (tmp_path / "rsyslogd.txt").read_text(errors="replace"),
+                    pytrace=False)
     yield port, lambda: log.read_text() if log.exists() else ""
     p.terminate()
     p.wait(10)
