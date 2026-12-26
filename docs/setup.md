@@ -77,7 +77,9 @@ outside this repository: the script stops if git would not ignore the list.
   file or passed as an argument. Tasmota logs each command it is given, so the
   script first turns off `SysLog`, `WebLog` and `MqttLog`, shows nothing the board
   prints while the password is sent, and turns them on again as they were after the
-  restart that empties the log. (Step 5 then sets `SysLog 2`.)
+  restart that empties the log. (Step 5 then sets `SysLog 2`.) The restart matters:
+  Tasmota keeps its log in memory also while the levels are 0, and sends all of it
+  to the syslog server the moment `SysLog` is turned on. Seen on one board.
   * Each of `SysLog`, `WebLog`, `MqttLog` and `FileLog` has to answer first, with its
     level or with Tasmota's "unknown command". A board that gives no answer for one
     of them doesn't get the password.
@@ -105,16 +107,20 @@ outside this repository: the script stops if git would not ignore the list.
   `WebPassword`, `Hostname` and `ConName` per board, as above.
 * The images come from this repository's `firmware-<release>` branch, and are
   checked against the SHA-256 in the script.
-* **Tested** on one SuperMini that was already set up with release 0.1.1, on
-  2026-12-26: recognised, not written, no setting changed (`--dry-run`, and without);
-  and `--rejoin` to the network it was already on: every log asked, logs off,
-  password sent on its own, restart, logs on again, same address. **Not tested
-  yet:** a board as sold or an empty one (erase, full image, first join), so also
-  the name sent after the password, the syslog settings being written, and the wait
-  for a board with no Wi-Fi; the update from 0.1.0; a board that doesn't get onto
-  the Wi-Fi; `FileLog` or `MqttLog` being on, a name or password with a brace, and
-  any failure while the logs are off (those only in the unit tests, against a
-  made-up board); and a second site.
+* **Tested** on one SuperMini that was already set up, on 2026-12-26:
+  * with release 0.1.1 on it and the script still writing 0.1.1: recognised, not
+    written, no setting changed (`--dry-run`, and without);
+  * the update from 0.1.1 to 0.1.2: the two images written, the chip's MD5 of each
+    right, the fingerprints read back, and every setting the same before and after;
+  * `--rejoin` to the network it was already on, once on 0.1.1 and once on 0.1.2:
+    every log asked, logs off, password sent on its own, restart, logs on again,
+    same address. The syslog server got no line with the password.
+* **Not tested yet:** a board as sold or an empty one (erase, full image, first
+  join), so also the name sent after the password, the syslog settings being
+  written, and the wait for a board with no Wi-Fi; the update from 0.1.0; a board
+  that doesn't get onto the Wi-Fi; `FileLog` or `MqttLog` being on, a name or
+  password with a brace, and any failure while the logs are off (those only in the
+  unit tests, against a made-up board); and a second site.
 
 ## 2. conserver
 
