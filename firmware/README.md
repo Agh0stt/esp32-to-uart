@@ -59,8 +59,9 @@ answered no command there. The web page and the network went on working. Two mor
 bring it back; the commands sent to check were themselves never read. A reset
 through USB (`esptool` does one when it finishes) did, every time. Unplugging was
 not tried. So: after a restart, send nothing until Tasmota has printed its start-up
-lines. [scripts/prepare_boards.py](../scripts/prepare_boards.py) waits for `Info1`,
-and resets the board through USB once if it gets no answer.
+lines. [scripts/prepare_boards.py](../scripts/prepare_boards.py) waits for `Info1`
+(or, for a board with no Wi-Fi, 5 seconds after the `Project uart` line), and
+resets the board through USB once if it gets no answer.
 
 ## Commands
 

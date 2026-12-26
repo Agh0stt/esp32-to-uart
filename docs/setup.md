@@ -46,7 +46,8 @@ uv run scripts/prepare_boards.py config/mysite.txt
 
 Plug in one SuperMini, with no wires on it. For each board the script:
 
-1. reads three short pieces of the flash to see what is on it. A board as sold, or
+1. lets the board run until it has been on USB for 11 seconds (see below, on
+   restarts), then reads three short pieces of the flash to see what is on it. A board as sold, or
    one whose whole flash is empty, is erased and gets the full image. A board with
    an older release of this firmware gets the two images that keep its settings. A
    board that is up to date is not written. **Anything else stops the script**, with
@@ -55,10 +56,12 @@ Plug in one SuperMini, with no wires on it. For each board the script:
    what was written;
 3. restarts the board through USB, and waits until Tasmota has started before it
    sends anything;
-4. joins the Wi-Fi, if the board has another name set for it or none, and sets
-   `LogHost`, `LogPort` and `SysLog 2`, if they differ. `--rejoin` sends the Wi-Fi
-   name and password also when the name is already right, for a changed password;
-5. prints one row with the board's name, MAC and address, and adds it to
+4. joins the Wi-Fi, if the board has another name set for it or none: the password
+   first and then the name, each followed by a restart. `--rejoin` sends the
+   password also when the name is already right, for a changed password;
+5. sets `LogHost`, `LogPort` and `SysLog 2`, if they differ. `SysLog` is 2 on every
+   board the script finishes, whatever it was;
+6. prints one row with the board's name, MAC and address, and adds it to
    `config/mysite.boards.tsv`, which git ignores.
 
 Then it waits for the next board. A board in that list is not done again, unless you
@@ -72,29 +75,46 @@ outside this repository: the script stops if git would not ignore the list.
 * **The Wi-Fi password** comes from the connection that NetworkManager has saved for
   that network, and is asked for if there is none. It is never shown, written to a
   file or passed as an argument. Tasmota logs each command it is given, so the
-  script first turns off `SysLog`, `WebLog`, `MqttLog` and `FileLog`, shows nothing
-  the board prints while the password is sent, and puts them back after the restart
-  that empties the log. The name and the password must be plain ASCII without `;`.
-  If something fails while the logs are off, the script restarts the board through
-  USB if the password was already sent, and turns them on again as they were. If it
-  can't, it says so, with the command to send.
+  script first turns off `SysLog`, `WebLog` and `MqttLog`, shows nothing the board
+  prints while the password is sent, and turns them on again as they were after the
+  restart that empties the log. (Step 5 then sets `SysLog 2`.)
+  * Each of `SysLog`, `WebLog`, `MqttLog` and `FileLog` has to answer first, with its
+    level or with Tasmota's "unknown command". A board that gives no answer for one
+    of them doesn't get the password.
+  * **`FileLog` must be off already.** If it is on the script stops before it sends
+    anything: it could turn it off, but setting it back to 11 to 14 deletes the
+    board's log files. Send `FileLog 0` yourself, run the script, and set it again.
+  * The password and the name each go in a command of their own, never through
+    `Backlog`, which doesn't split its line at a `;` while a `{` before it has no
+    `}`. Both must be plain ASCII without `;`. `{` and `}` are fine.
+  * If something fails while the logs are off, also Ctrl-C, the script restarts the
+    board through USB if the password was already sent, and turns the logs on again
+    as they were. If it can't, it stops with status 2 and the command to send.
 * **After a restart the script only listens** until Tasmota prints its `Info1` line.
   A byte sent sooner can leave the USB console deaf, see
   [firmware/README.md](../firmware/README.md#usb-stays-on). If the board doesn't
-  answer, the script resets it through USB once. It also lets the board run for 11
-  seconds before a second restart: Tasmota starts to reset settings when restarts
-  follow each other within 10.
+  answer, the script resets it through USB once. `Info1` comes when the network is
+  up. A board with no Wi-Fi yet never prints it, so the script also goes on 5 seconds
+  after `Project uart - ... Version ...`, the last line Tasmota logs before it starts
+  to read the console. That is from Tasmota's source, and not tried on a board.
+* **Restarts are kept 11 seconds apart**, the first one 11 seconds after the board
+  appeared on USB. Tasmota takes restarts within 10 seconds of each other for a
+  loop: after the second it logs `FRC: Some settings have been reset (2)`, and from
+  the third on it does turn settings off.
 * **`ConAllow` is left alone.** A new board lets nobody in. Set `ConAllow`,
   `WebPassword`, `Hostname` and `ConName` per board, as above.
 * The images come from this repository's `firmware-<release>` branch, and are
   checked against the SHA-256 in the script.
 * **Tested** on one SuperMini that was already set up with release 0.1.1, on
   2026-12-26: recognised, not written, no setting changed (`--dry-run`, and without);
-  and `--rejoin` to the network it was already on: logs off, password sent, restart,
-  logs on again, same address. **Not tested yet:** a board as sold or an empty one
-  (erase, full image, first join), the update from 0.1.0, a board that doesn't get
-  onto the Wi-Fi, a failure while the logs are off (only in the unit tests, against
-  a made-up board), and a second site.
+  and `--rejoin` to the network it was already on: every log asked, logs off,
+  password sent on its own, restart, logs on again, same address. **Not tested
+  yet:** a board as sold or an empty one (erase, full image, first join), so also
+  the name sent after the password, the syslog settings being written, and the wait
+  for a board with no Wi-Fi; the update from 0.1.0; a board that doesn't get onto
+  the Wi-Fi; `FileLog` or `MqttLog` being on, a name or password with a brace, and
+  any failure while the logs are off (those only in the unit tests, against a
+  made-up board); and a second site.
 
 ## 2. conserver
 
