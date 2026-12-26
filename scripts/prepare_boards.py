@@ -13,7 +13,7 @@ SPDX-License-Identifier: Apache-2.0
 For each board it writes the firmware (and checks it), joins the site's Wi-Fi,
 points syslog at the site's server, and prints the board's name, MAC and
 address as one row for your list of devices. Then it waits for the next board.
-docs/setup.md has the rest.
+docs/many-adapters.md has the rest.
 
 What it never does:
 
