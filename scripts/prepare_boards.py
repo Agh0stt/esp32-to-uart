@@ -80,7 +80,10 @@ AS_SOLD = {
 
 BY_ID = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00"
 MAC_RE = re.compile(r"((?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2})")
-WITHHELD = "(a line with the password in it was left out)"
+WITHHELD = "(a line that could have the password in it was left out)"
+RESTARTED = "(the board restarted)"  # the chip's own first line, which no setting can turn off
+# every place Tasmota can send its log to, other than USB
+LOGS = ("SysLog", "WebLog", "MqttLog", "FileLog")
 
 
 class Stop(Exception):
@@ -111,15 +114,19 @@ def read_site(path: pathlib.Path) -> dict[str, str]:
         raise Stop(f"{path}: loghost is not a host name or an address")
     if not site["logport"].isdigit() or not 0 < int(site["logport"]) < 65536:
         raise Stop(f"{path}: logport is not a port number")
-    if not sendable(site["ssid"]):
-        raise Stop(f"{path}: the ssid has a ; or a character that can't be sent in one command")
+    if not sendable(site["ssid"]) or len(site["ssid"]) > 32 or set(site["ssid"]) & set('"\\'):
+        raise Stop(f"{path}: the ssid can't be sent in one command: it has a ; a quote, a backslash "
+                   "or a character outside ASCII, or is over 32 characters")
+    if len(site["loghost"]) > 64:
+        raise Stop(f"{path}: the loghost is over 64 characters")
     site.setdefault("nm-connection", site["ssid"])
     return site
 
 
 def sendable(text: str) -> bool:
     """Whether Tasmota's Backlog would take this as one whole value."""
-    return bool(text) and text == text.strip() and ";" not in text and text.isprintable()
+    # Tasmota's USB console drops every byte that isn't printable ASCII.
+    return bool(text) and text == text.strip() and ";" not in text and text.isascii() and text.isprintable()
 
 
 def wifi_password(connection: str) -> str:
@@ -129,7 +136,7 @@ def wifi_password(connection: str) -> str:
         try:
             done = subprocess.run(
                 [*prefix, "nmcli", "--show-secrets", "--escape", "no", "--get-values",
-                 "802-11-wireless-security.psk", "connection", "show", connection],
+                 "802-11-wireless-security.psk", "connection", "show", "id", connection],
                 capture_output=True, text=True)
         except FileNotFoundError:
             break
@@ -143,7 +150,7 @@ def wifi_password(connection: str) -> str:
                        "or name the saved one with nm-connection in the site file.")
         password = getpass.getpass(f"No saved connection {connection!r}. Wi-Fi password (not shown): ")
     if not 8 <= len(password) <= 64 or not sendable(password):
-        raise Stop("The Wi-Fi password can't be sent: it must be 8 to 64 characters, "
+        raise Stop("The Wi-Fi password can't be sent: it must be 8 to 64 ASCII characters, "
                    "with no ; and no space at either end.")
     return password
 
@@ -161,6 +168,20 @@ def connected() -> dict[str, str]:
         if match:
             found[norm_mac(match.group(1))] = path
     return found
+
+
+def check_ignored(listing: pathlib.Path) -> None:
+    """Stop if the list of boards would be a file that git could publish from this repository."""
+    path = listing.resolve()
+    if REPO not in path.parents:
+        return
+    try:
+        answer = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(path)]).returncode
+    except FileNotFoundError:  # no git, so no commit either
+        return
+    if answer == 1:  # 0 is ignored; anything else means this isn't a git checkout
+        raise Stop(f"The list of boards would be {listing}, which git doesn't ignore, and it holds MAC "
+                   "addresses and your Wi-Fi name. Keep the site file in config/, or outside this repository.")
 
 
 def done_macs(listing: pathlib.Path) -> set[str]:
@@ -249,12 +270,17 @@ def flash(port: str, mac: str, images: dict[str, bytes], dry_run: bool) -> tuple
             raise Stop("This board has less than 4 MB of flash. Nothing was written to it.")
         table, low, high = (read_flash(esp, at, length, None, no_progress=True) for at, length in READS)
         kind = classify(table, low, high)
+        if kind == "empty":
+            # Three blank places don't make a blank flash: have the chip hash all of it.
+            size = 1 << size_code
+            if esp.flash_md5sum(0, size) != hashlib.md5(b"\xff" * size).hexdigest():
+                kind = "unknown"
         print(f"On the board: {describe(kind)}", flush=True)
         files = plan(kind, low)
         if files and not dry_run:
             if files == [FACTORY]:
                 erase_flash(esp)
-            # write_flash reads back the SHA-256 of what it wrote, and raises if it differs
+            # write_flash has the chip hash (MD5) what it wrote, and raises if that differs
             write_flash(esp, [(IMAGES[name][0], images[name]) for name in files])
             table, low, high = (read_flash(esp, at, length, None, no_progress=True) for at, length in READS)
             if classify(table, low, high) != RELEASE:
@@ -263,6 +289,8 @@ def flash(port: str, mac: str, images: dict[str, bytes], dry_run: bool) -> tuple
     finally:
         try:
             reset_chip(esp, "hard-reset")
+        except Exception as error:  # keep the reason we got here, if there is one
+            print(f"The board could not be restarted: {error}", file=sys.stderr)
         finally:
             esp._port.close()
 
@@ -283,17 +311,23 @@ class Console:
 
     def __init__(self, port: str, log, secret: str | None = None):
         self.port, self.log, self.secret, self.fd, self.pending = port, log, secret, None, b""
+        self.quiet = False  # while True, nothing the board prints is shown or handed on as text
+        self.started = time.monotonic()  # when the board last restarted, as far as this knows
 
     def _open(self) -> bool:
         try:
             fd = os.open(self.port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         except OSError:
             return False
-        attrs = termios.tcgetattr(fd)
-        attrs[0] = attrs[1] = attrs[3] = 0  # raw: no input, output or line processing
-        attrs[2] = (attrs[2] | termios.CLOCAL | termios.CREAD | termios.CS8) & ~termios.HUPCL
-        attrs[4] = attrs[5] = termios.B115200
-        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        try:
+            attrs = termios.tcgetattr(fd)
+            attrs[0] = attrs[1] = attrs[3] = 0  # raw: no input, output or line processing
+            attrs[2] = (attrs[2] | termios.CLOCAL | termios.CREAD | termios.CS8) & ~termios.HUPCL
+            attrs[4] = attrs[5] = termios.B115200
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        except termios.error:  # it went away again, as it does while the board restarts
+            os.close(fd)
+            return False
         self.fd = fd
         return True
 
@@ -328,11 +362,19 @@ class Console:
                 self.pending += chunk
                 *whole, self.pending = self.pending.split(b"\n")
                 for raw in whole:
-                    line = raw.decode("utf-8", "replace").rstrip("\r")
-                    if self.secret and self.secret in line:
-                        line = WITHHELD
+                    if raw.startswith(b"ESP-ROM:"):
+                        self.started = time.monotonic()
+                    line = self.shown(raw.decode("utf-8", "replace").rstrip("\r"))
                     self.log(line)
                     yield line
+
+    def shown(self, line: str) -> str:
+        """What may be shown, and handed on, of a line the board printed."""
+        if self.quiet:
+            return RESTARTED if line.startswith("ESP-ROM:") else WITHHELD
+        if self.secret and self.secret in line:
+            return WITHHELD
+        return line
 
     def send(self, command: str) -> None:
         end = time.monotonic() + 10
@@ -345,9 +387,41 @@ class Console:
             try:
                 data = data[os.write(self.fd, data):]
             except BlockingIOError:
+                if time.monotonic() > end:
+                    raise Stop("The board's USB port takes no more data.") from None
                 select.select([], [self.fd], [], 1)
+            except OSError:
+                self.close()
+                raise Stop("The board's USB port went away while a command was being sent.") from None
 
-    def ask(self, command: str, key: str, seconds: float = 4.0, attempts: int = 3):
+    def settle(self, seconds: float = 20.0) -> None:
+        """Listen, and send nothing, until Tasmota has started.
+
+        A byte sent before that can leave the USB console deaf: the board prints
+        but takes no command, also after it restarts itself. firmware/README.md
+        has what was seen.
+        """
+        for line in self.lines(seconds):
+            if "Info1" in line:
+                break
+
+    def rest(self) -> None:
+        """Listen until the board has been up for 11 seconds. For before it is restarted again.
+
+        Tasmota counts the restarts that come within 10 seconds of the one before,
+        and from the second one on it starts to reset settings.
+        """
+        for _ in self.lines(self.started + 11 - time.monotonic()):
+            pass
+
+    def usb_restart(self) -> None:
+        self.rest()
+        self.close()
+        usb_restart(self.port)
+        wait_for(self.port, 30)
+        self.started = time.monotonic()
+
+    def ask(self, command: str, key: str, seconds: float = 4.0, attempts: int = 3, optional: bool = False):
         """Send a command that has no secret in it, and return the value Tasmota answers under `key`."""
         for _ in range(attempts):
             self.send(command)
@@ -355,7 +429,19 @@ class Console:
                 value = reply(line, key)
                 if value is not None:
                     return value
+        if optional:
+            return None
         raise Stop(f"The board didn't answer {command!r}.")
+
+    def level(self, name: str, new: str = "") -> str | None:
+        """A log level setting, such as SysLog, after setting it if `new` is given.
+
+        None if this firmware doesn't have that setting.
+        """
+        value = self.ask(f"{name} {new}".strip(), name, seconds=2, attempts=2, optional=True)
+        if isinstance(value, dict):  # {"2": {"Active": "2"}}
+            value = next(iter(value), None)
+        return None if value is None else str(value)
 
 
 def reply(line: str, key: str):
@@ -374,9 +460,7 @@ def reply(line: str, key: str):
 
 def read_settings(con: Console) -> dict[str, str]:
     net = con.ask("Status 5", "StatusNET")
-    syslog = con.ask("SysLog", "SysLog")
-    if isinstance(syslog, dict):  # {"2": {"Active": "2"}}
-        syslog = next(iter(syslog), "")
+    syslog = con.level("SysLog") or ""
     return {
         "version": con.ask("Status 2", "StatusFWR").get("Version", ""),
         "hostname": net.get("Hostname", ""),
@@ -406,12 +490,54 @@ def joined(con: Console, seconds: float, required: bool) -> dict[str, str]:
             pass
 
 
+def usb_restart(port: str) -> None:
+    """Restart the board through its USB, as after writing. No setting changes.
+
+    Unlike a restart that Tasmota does itself, this one also resets the chip's USB.
+    """
+    from esptool.cmds import detect_chip, reset_chip
+
+    esp = detect_chip(port)
+    try:
+        reset_chip(esp, "hard-reset")
+    finally:
+        esp._port.close()
+
+
+def awake(con: Console) -> str:
+    """Tasmota's version, once it has started and answers. For right after a restart."""
+    con.settle()
+    answer = con.ask("Status 2", "StatusFWR", seconds=3, attempts=3, optional=True)
+    if answer is None:
+        print("The board doesn't answer over USB; restarting it through USB", flush=True)
+        con.usb_restart()
+        con.settle()
+        answer = con.ask("Status 2", "StatusFWR", seconds=3, attempts=3)
+    return answer.get("Version", "")
+
+
+def put_back(con: Console, levels: dict[str, str], sent: bool) -> str:
+    """Turn the logs on again after a failure. Returns a sentence that says how that went."""
+    by_hand = ("Its logs are still turned off. To turn them on again, restart the board "
+               "(unplug it and plug it in), then send it: Backlog0 "
+               + "; ".join(f"{name} {was}" for name, was in levels.items()))
+    try:
+        con.quiet = False
+        if sent:  # its log may hold the line with the password: only a restart empties it
+            con.usb_restart()
+            awake(con)
+        if any(con.level(name, was) != was for name, was in levels.items()):
+            return by_hand
+    except Exception:  # whatever went wrong, the person needs the commands
+        return by_hand
+    return "Its logs were turned on again, as they were."
+
+
 def configure(port: str, site: dict[str, str], rejoin: bool, dry_run: bool, log) -> dict[str, str]:
     """Join the Wi-Fi and point syslog at the site's server, changing only what differs."""
     con = Console(port, log)
     try:
-        # A board that has just been written takes a few seconds to start.
-        version = con.ask("Status 2", "StatusFWR", seconds=3, attempts=15).get("Version", "")
+        version = awake(con)  # it has just been restarted
         if not version.endswith("(uart)"):
             raise Stop(f"The board answers as Tasmota {version!r}, which isn't this firmware.")
         have = read_settings(con)
@@ -424,14 +550,44 @@ def configure(port: str, site: dict[str, str], rejoin: bool, dry_run: bool, log)
         log_commands = f"LogHost {site['loghost']}; LogPort {site['logport']}; SysLog 2"
         if need_wifi:
             con.secret = wifi_password(site["nm-connection"])
-            # Tasmota writes each command it is given into its log. Syslog goes
-            # off first, so that the line with the password stays on USB.
-            con.ask("SysLog 0", "SysLog")
-            con.send(f"Backlog0 SSID1 {site['ssid']}; Password3 {con.secret}; {log_commands}")
-            print("Sent the Wi-Fi and syslog settings; the board restarts to join", flush=True)
-            for line in con.lines(8):  # until it restarts
-                if "Info1" in line:
-                    break
+            # Tasmota writes each command it is given into its log, and that log
+            # goes wherever these four send it. All go off first, and stay off
+            # until the restart has emptied the log: turned on sooner, syslog
+            # would send the line with the password after all.
+            was_on = {name: was for name in LOGS if (was := con.level(name)) not in (None, "0")}
+            sent = False
+            try:
+                for name in was_on:
+                    if con.level(name, "0") != "0":
+                        raise Stop(f"The board didn't turn {name} off, so the password wasn't sent to it.")
+                if any(con.level(name) not in (None, "0") for name in LOGS):
+                    raise Stop("The board still logs somewhere, so the password wasn't sent to it.")
+                con.rest()  # the board restarts when it gets these, and it was restarted just now
+                con.quiet = sent = True
+                try:
+                    con.send(f"Backlog0 SSID1 {site['ssid']}; Password3 {con.secret}")
+                    print("Sent the Wi-Fi settings; the board restarts to join", flush=True)
+                    restarted = any(line == RESTARTED for line in con.lines(20))
+                finally:
+                    con.quiet = False
+                if not restarted:
+                    raise Stop("The board didn't restart after the Wi-Fi settings.")
+                awake(con)
+            except BaseException as error:
+                # Never leave a board with its logs off without saying so.
+                note = put_back(con, was_on, sent) if was_on else ""
+                if isinstance(error, Stop):
+                    raise Stop(f"{error} {note}".strip()) from None
+                if note:
+                    print(f"\n{note}", file=sys.stderr)
+                raise
+            restore = [f"{name} {was}" for name, was in was_on.items() if name != "SysLog"]
+            con.send("Backlog0 " + "; ".join([*restore, log_commands]))
+            for _ in con.lines(3):
+                pass
+            kept = [name for name, was in was_on.items() if name != "SysLog" and con.level(name) != was]
+            if kept:
+                raise Stop("The board didn't turn these logs on again: " + ", ".join(kept))
         elif need_log:
             con.send(f"Backlog0 {log_commands}")
             for _ in con.lines(3):
@@ -495,6 +651,7 @@ def main() -> int:
     try:
         site = read_site(args.site)
         listing = args.site.with_suffix(".boards.tsv")
+        check_ignored(listing)
         images = load_images(args.firmware)
         waiting = False
         while True:
@@ -518,6 +675,9 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\nFinished.")
         return 0
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"\nSTOPPED: {error}", file=sys.stderr)
+        return 2
     except Exception as error:
         if not type(error).__module__.startswith(("esptool", "serial")):
             raise
