@@ -688,15 +688,15 @@ bool Xdrv41(uint32_t function) {
     case FUNC_EVERY_SECOND:
       ConWifi();
       break;
+    case FUNC_MQTT_SUBSCRIBE:                  // at every connect, FUNC_MQTT_INIT is only the first
+      Con.mqtt_ms = millis();                  // also with the UART closed: ConReset works then too
+      break;
     default:
       if (!Con.on) { break; }
       switch (function) {
         case FUNC_LOOP:
         case FUNC_SLEEP_LOOP:
           ConLoop();
-          break;
-        case FUNC_MQTT_INIT:
-          Con.mqtt_ms = millis();
           break;
         case FUNC_JSON_APPEND:
           ResponseAppend_P(PSTR(",\"Console\":"));
