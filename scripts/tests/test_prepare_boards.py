@@ -37,10 +37,22 @@ def test_site_file_defaults(tmp_path):
     "ssid = " + "x" * 33 + "\nloghost = 192.0.2.10\n",
     "ssid = example-net\nloghost = 1\n",                     # to Tasmota: the default host
     "ssid = example-net\nloghost = 192.0.2.10\nlogport = 1\n",  # to Tasmota: the default port
+    "ssid = example-net\nloghost = 192.0.2.10\nlogport = 0514\n",   # the board answers 514
+    "ssid = example-net\nloghost = 192.0.2.10\nlogport = \u0665\u0661\u0664\n",  # digits, but not ASCII
+    "ssid = example-net\nloghost = 192.0.2.10\nlogport = \uff15\uff11\uff14\n",
+    "ssid = example-net\nloghost = 192.0.2.10\nlogport = 65536\n",
+    "ssid = example-net\nloghost = 192.0.2.10\nlogport = 100000\n",
+    "ssid = example-net\nloghost = 192.0.2.10\nlogport = +514\n",
 ])
 def test_site_file_refuses(tmp_path, text):
     with pytest.raises(pb.Stop):
         pb.read_site(site_file(tmp_path, text))
+
+
+@pytest.mark.parametrize("port", ["2", "514", "1514", "65535"])
+def test_site_file_takes_a_port(tmp_path, port):
+    site = pb.read_site(site_file(tmp_path, f"ssid = example-net\nloghost = 192.0.2.10\nlogport = {port}\n"))
+    assert site["logport"] == port
 
 
 def test_site_file_takes_a_name_with_braces(tmp_path):
