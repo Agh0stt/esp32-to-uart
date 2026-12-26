@@ -139,7 +139,7 @@ The tests run `console_core.h` on a PC, against the real conserver, rsyslog and
 telnet:
 
 ```
-sudo apt install conserver-server conserver-client rsyslog telnet gcc
+sudo apt install conserver-server conserver-client rsyslog telnet gcc g++
 uv run --no-project --with pytest --with cffi --with setuptools pytest firmware/tests
 ```
 
