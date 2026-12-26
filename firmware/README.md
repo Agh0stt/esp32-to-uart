@@ -50,6 +50,18 @@ boards. Version 0.1.0 of this firmware didn't have it.
 If USB doesn't come up all the same, the chip's own loader always has it: take the
 other wires off, hold **BOOT** and plug USB in.
 
+**Known problem: a byte sent too early leaves USB deaf.** Tested on one board, on
+2026-12-26. The board was restarted with `Restart 1` over the network, and one
+`Status 2` was sent over USB as the chip printed its first line (`ESP-ROM:`), before
+Tasmota had started. From then on the board still printed its log over USB, but
+answered no command there. The web page and the network went on working. Two more
+`Restart 1`, with nothing sent until Tasmota had printed its `Info1` line, did not
+bring it back; the commands sent to check were themselves never read. A reset
+through USB (`esptool` does one when it finishes) did, every time. Unplugging was
+not tried. So: after a restart, send nothing until Tasmota has printed its start-up
+lines. [scripts/prepare_boards.py](../scripts/prepare_boards.py) waits for `Info1`,
+and resets the board through USB once if it gets no answer.
+
 ## Commands
 
 | Command | Default | |
