@@ -214,5 +214,26 @@ def test_only_a_good_while_starts_the_waiting_over(core):
     assert weak_again(601) == [9000 + 601 + 30, 9000 + 601 + 330, 9000 + 601 + 930, 9000 + 601 + 2130]
 
 
+def test_where_good_begins_and_how_long_it_takes(core):
+    """Weak, last look at 6910 s, from 7000 s dbm for a while, weak again: does the next look come before its 40 minutes?"""
+    early = lambda dbm, good: any(7000 + good <= t <= 7000 + good + 30 for t in looks(
+        core, lambda t: -80 if t < 7000 or t >= 7000 + good else dbm, 8200))
+    assert early(-65, 620)
+    assert not early(-66, 620)
+    assert not early(-65, 590)
+
+
+def test_a_disconnect_starts_the_half_minute_over(core):
+    # good for long, weak for 20 s, gone for 5 s, weak again
+    assert looks(core, lambda t: -60 if t < 5000 else None if 5020 <= t < 5025 else -80, 5300) == [10, 5055]
+
+
+def test_a_disconnect_starts_the_ten_good_minutes_over(core):
+    signal = lambda gap: lambda t: -80 if t < 7000 or t >= 7800 else None if t == gap else -60
+    early = lambda gap: any(7800 <= t <= 7830 for t in looks(core, signal(gap), 7900))
+    assert early(None)
+    assert not early(7400)
+
+
 def test_nothing_without_wifi(core):
     assert looks(core, lambda t: None, 7200) == []

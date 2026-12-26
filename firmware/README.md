@@ -105,7 +105,16 @@ weak that is now, and looks for a better one every 44 minutes. From 0.1.4 it als
 It moves for a gain of more than 10 dB, and then remembers the new access point, not the
 one before. The log says `CON: Wi-Fi at -83 dBm, looking for a stronger access point`.
 
-What the Pi prints meanwhile stays in the buffer. `SetOption57 0` turns all of this off, and
+What the Pi prints meanwhile stays in the buffer. A move does cut conserver's connection:
+it notices after up to 90 seconds with the
+[keepalive setting](../docs/many-adapters.md#why-the-keepalive-setting), and then gets what
+it missed. The new access point is saved to flash, which can cost a few characters if the
+Pi is printing at that moment ([flash writes](#test)).
+
+An access point with the same name that lets the board on but gives it no address, or
+refuses it, can still win by its signal: nothing here remembers that it was no use.
+
+`SetOption57 0` turns all of this off, and
 Tasmota's own 44 minutes with it. An access point chosen by hand (`BSSId`) is left alone.
 
 **Leave `SetOption56` off.** It makes Tasmota look before it connects, but then, going by

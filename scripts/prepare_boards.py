@@ -95,7 +95,7 @@ RESTARTED = "(the board restarted)"  # the chip's own first line, which no setti
 # Which images to write by hand, with esptool, to a board this script won't write to.
 BY_HAND = (f"A board that had this firmware and has settings to keep, as when an update was interrupted: "
            f"{SAFEBOOT} at 0x10000 and {APP} at 0xe0000, which leave the settings where they are. "
-           f"A new or empty board: {FACTORY} at 0, as firmware/README.md says; that one clears the settings.")
+           f"A new or empty board: {FACTORY} at 0, as firmware/README.md says; that one may clear the settings.")
 INTERRUPTED_WRITE = ("Interrupted while the firmware was being written. This board is NOT finished and may not "
                      "start: do it again, with --mac if it is in the site's list already. If the script then "
                      "doesn't recognise what is on it, write it by hand. " + BY_HAND)
@@ -123,6 +123,10 @@ def read_site(path: pathlib.Path) -> dict[str, str]:
         key, value = key.strip().lower(), value.strip()
         if not eq or key not in ("ssid", "loghost", "logport", "nm-connection") or not value:
             raise Stop(f"{path}, line {number}: expected ssid, loghost, logport or nm-connection, then = and a value")
+        if key == "ssid" and re.search(r"(password|wifitest)\d*$", value, re.IGNORECASE):
+            # The firmware leaves what follows these words out of its log and its answers.
+            raise Stop(f"{path}, line {number}: a Wi-Fi name that ends in 'password' or 'wifitest' can't be read "
+                       "back from the board, so this script can't check it. Join that network by hand.")
         site[key] = value
     for key in ("ssid", "loghost"):
         if key not in site:
