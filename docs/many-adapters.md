@@ -144,7 +144,9 @@ outside this repository: the script stops if git would not ignore the list.
   [Per adapter](#per-adapter) sets `ConAllow`, `WebPassword`, `Hostname` and
   `ConName`; to set them by hand, see [setup.md](setup.md#1-the-adapter).
 * The images come from this repository's `firmware-<release>` branch, and are
-  checked against the SHA-256 in the script.
+  checked against the SHA-256 in the script. **It writes release 0.1.2**, and knows
+  0.1.0 to 0.1.2. A board with 0.1.3 on it is one it doesn't recognise: it stops, with
+  nothing written.
 * **Tested** on one SuperMini that was already set up, on 2026-12-26:
   * with release 0.1.1 on it and the script still writing 0.1.1: recognised, not
     written, no setting changed (`--dry-run`, and without);
