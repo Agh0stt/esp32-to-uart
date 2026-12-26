@@ -557,6 +557,63 @@ def test_an_old_answer_still_waiting_is_not_taken_for_the_next_one(board):
     assert con.ask("LogHost 192.0.2.10", "LogHost") == "192.0.2.10"
 
 
+def test_the_logs_are_asked_last_before_the_password(board, monkeypatch):
+    rests = []
+    monkeypatch.setattr(FakeBoard, "rest", lambda self: rests.append(len(FakeBoard.sent)))
+    pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    [password_at] = password_sent()
+    # the wait of up to 11 seconds comes before the four are asked, not between them and the password
+    assert FakeBoard.sent[password_at - 4:password_at] == list(pb.LOGS)
+    assert rests[0] == password_at - 4
+
+
+def no_log_on():
+    FakeBoard.settings.update({"SysLog": "0", "WebLog": "0", "MqttLog": "0"})
+
+
+def test_usb_restart_when_no_log_was_on_and_the_board_does_not_restart(board, capsys):
+    # the line with the password is in the board's memory whatever the levels are
+    no_log_on()
+    FakeBoard.restarts = False
+    with pytest.raises(pb.Stop, match="didn't restart.*restarted through USB") as stopped:
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    [password_at] = password_sent()
+    assert board == [password_at + 1]
+    assert "turned on again" not in str(stopped.value)  # none was on
+    assert SECRET not in str(stopped.value) + "".join(capsys.readouterr())
+
+
+def test_usb_restart_when_no_log_was_on_and_ctrl_c_comes_with_the_password(board, capsys):
+    no_log_on()
+    FakeBoard.interrupt = "Password3"
+    with pytest.raises(KeyboardInterrupt):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    [password_at] = password_sent()
+    assert board == [password_at + 1]
+    assert "restarted through USB" in capsys.readouterr().err
+
+
+def test_no_log_was_on_and_the_usb_restart_fails(board, monkeypatch):
+    no_log_on()
+    FakeBoard.restarts = False
+
+    def broken(port):
+        raise OSError("no such port")
+
+    monkeypatch.setattr(pb, "usb_restart", broken)
+    with pytest.raises(pb.Stop, match="didn't restart.*may still hold the line with the password.*Unplug") as stopped:
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert "Backlog0" not in str(stopped.value) and SECRET not in str(stopped.value)
+
+
+def test_no_usb_restart_when_it_stops_before_the_password(board):
+    no_log_on()
+    FakeBoard.mute = {"MqttLog"}
+    with pytest.raises(pb.Stop, match="didn't answer 'MqttLog'"):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert password_sent() == [] and board == []
+
+
 def test_the_list_of_boards_must_be_ignored_by_git(tmp_path):
     pb.check_ignored(tmp_path / "site.boards.tsv")               # outside the repository
     pb.check_ignored(pb.REPO / "config" / "site.boards.tsv")     # config/* is ignored

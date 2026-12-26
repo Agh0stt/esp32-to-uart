@@ -633,15 +633,22 @@ def awake(con: Console) -> str:
     return answer.get("Version", "")
 
 
-def by_hand(levels: dict[str, str]) -> str:
-    """What to tell the person when the logs may have been left off."""
-    return ("Its logs may still be turned off. To turn them on again, restart the board "
-            "(unplug it and plug it in), then send it: Backlog0 "
-            + "; ".join(f"{name} {was}" for name, was in levels.items()))
+def by_hand(levels: dict[str, str], in_log: bool = False) -> str:
+    """What to tell the person when the logs may have been left off, or the password left in the log."""
+    said = []
+    if in_log:
+        said.append("The log in the board's memory may still hold the line with the password. Unplug the "
+                    "board and plug it in again, which empties that log, before anything else is sent to it.")
+    if levels:
+        said.append("Its logs may still be turned off. To turn them on again, restart the board "
+                    "(unplug it and plug it in), then send it: Backlog0 "
+                    + "; ".join(f"{name} {was}" for name, was in levels.items()))
+    return " ".join(said)
 
 
 def put_back(con: Console, levels: dict[str, str], restart: bool) -> bool:
-    """Turn the logs on again after a failure. True if they are as they were."""
+    """Turn the logs on again after a failure, after a restart through USB if the log may hold
+    the password. True if that was done and the logs are as they were."""
     try:
         con.loud()
         if restart:  # its log may hold the line with the password: only a restart empties it
@@ -676,9 +683,10 @@ def send_password(con: Console) -> None:
         for name in was_on:
             if con.level(name, "0") != "0":
                 raise Stop(f"The board didn't turn {name} off, so the password wasn't sent to it.")
+        con.rest()  # the board restarts when it gets a password, and it was restarted just now
+        # asked once more, and last: nothing but these four answers comes between them and the password
         if any(con.level(name) not in (None, "0") for name in LOGS):
             raise Stop("The board still logs somewhere, so the password wasn't sent to it.")
-        con.rest()  # the board restarts when it gets a password, and it was restarted just now
         con.quiet = in_log = True
         try:
             con.send(f"Password3 {con.secret}")
@@ -694,18 +702,23 @@ def send_password(con: Console) -> None:
             if con.level(name, was) != was:
                 raise Stop(f"The board didn't turn {name} on again.")
     except BaseException as error:
-        # Never leave a board with its logs off without saying so, and never call that finished.
-        if not was_on:
+        # Never leave a board with its logs off, or with the password in its log, without
+        # saying so, and never call that finished. The log is in the board's memory whatever
+        # the levels are, so it is emptied (a restart through USB) also when no log was on.
+        if not was_on and not in_log:
             raise
-        if put_back(con, was_on, in_log):
-            note = "Its logs were turned on again, as they were."
+        restart = in_log
+        if put_back(con, was_on, restart):
+            note = " ".join(
+                (["It was restarted through USB, which emptied its log."] if restart else [])
+                + (["Its logs were turned on again, as they were."] if was_on else []))
             if isinstance(error, Stop):
                 raise Stop(f"{error} {note}") from None
             print(f"\n{note}", file=sys.stderr)
             raise
         what = (str(error) if isinstance(error, Stop) else
                 "Interrupted." if isinstance(error, KeyboardInterrupt) else f"{type(error).__name__}: {error}")
-        raise Stop(f"{what.replace(con.secret, '(left out)')} {by_hand(was_on)}") from None
+        raise Stop(f"{what.replace(con.secret, '(left out)')} {by_hand(was_on, restart)}") from None
 
 
 def set_ssid(con: Console, ssid: str) -> None:
