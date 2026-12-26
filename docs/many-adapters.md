@@ -186,8 +186,12 @@ needs something else.
 * From 0.1.2, `/cm` needs no `Referer`. Before that, send one that names the adapter, or
   set `SetOption128 1`.
 * With a web password set, every request needs it, `Status` too.
-* `WebPassword2` and `MqttPassword2` answer with asterisks. Without the 2, the answer
-  is the password itself, and it goes to the log.
+* **Up to 0.1.2, passwords end up in the log**, and in syslog. `WebPassword2` and
+  `MqttPassword2` answer with asterisks, but the command itself is still kept at
+  `SysLog 3` and up, or when it is typed over USB. The log is also kept while `SysLog` is 0
+  and sent when it is turned on. So set passwords with `SysLog 0`, restart, and only
+  then turn `SysLog` on. From 0.1.3 the firmware
+  [leaves passwords out](../firmware/README.md#passwords-stay-out-of-the-log).
 
 ## Moving an adapter to another site
 
@@ -195,6 +199,9 @@ Change the site and the address in its row, join it to the other Wi-Fi over USB
 (`Backlog SSID1 name; Password1 password`), and run step 3 there.
 
 ## Updates
+
+`Status 2`, and so gdoc2netcfg's scan, shows which release a board runs, from 0.1.3:
+`16.1.0(uart-0.1.3)`.
 
 *Firmware Upgrade* on the adapter's web page takes `tasmota32c3-uart.bin` and keeps the
 settings. The Pi's output from those seconds is lost, unless flow control is wired.

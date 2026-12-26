@@ -351,7 +351,7 @@ void ConServerLoop(void) {
     if (con_server_open(s, ConSettings.port)) {
       AddLog(LOG_LEVEL_INFO, PSTR("CON: Port %d open to %s"), ConSettings.port, ConSettings.allow);
       if (!strlen(SettingsText(SET_WEBPWD))) {
-        AddLog(LOG_LEVEL_INFO, PSTR("CON: No WebPassword is set, so anyone who can open the web page can change that"));
+        AddLog(LOG_LEVEL_INFO, PSTR("CON: Anyone who can open the web page can change that, it has no password"));
       }
     } else if (ConSettings.port && s->allow_n) {
       AddLog(LOG_LEVEL_ERROR, PSTR("CON: Could not open port %d"), ConSettings.port);

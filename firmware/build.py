@@ -11,7 +11,7 @@ SPDX-License-Identifier: Apache-2.0
     uv run firmware/build.py --clean    # wipe the .pio build directory first
 
 This copies in one driver, its header and the build settings, and applies
-the two changes in patches/ to Tasmota. PlatformIO is pioarduino, the fork Tasmota builds with, run
+the changes in patches/ to Tasmota. PlatformIO is pioarduino, the fork Tasmota builds with, run
 as `uv tool run --from pioarduino==6.2.0 pio`. The layout follows
 mithro/esp32-to-gps.
 """
@@ -48,9 +48,11 @@ OVERLAY = {
     "driver/console_core.h": "tasmota/include/console_core.h",
     "driver/xdrv_41_0_console_bridge.ino": "tasmota/tasmota_xdrv_driver/xdrv_41_0_console_bridge.ino",
 }
-# USB stays on without a computer, and settings sent just before a restart are kept.
-PATCHES = ["patches/usb-console.patch", "patches/save-before-restart.patch"]
-PATCHED = ["tasmota/tasmota.ino", "tasmota/tasmota_support/support_tasmota.ino"]
+# USB stays on without a computer, settings sent just before a restart are kept, and passwords stay out of the log.
+PATCHES = ["patches/usb-console.patch", "patches/save-before-restart.patch", "patches/hide-passwords.patch"]
+PATCHED = ["tasmota/tasmota.ino", "tasmota/tasmota_support/support_tasmota.ino", "tasmota/tasmota_support/support.ino",
+           "tasmota/tasmota_support/support_command.ino", "tasmota/tasmota_xdrv_driver/xdrv_01_9_webserver.ino",
+           "tasmota/tasmota_xdrv_driver/xdrv_02_9_mqtt.ino"]
 
 
 def run(cmd: list[str], cwd: str | None = None) -> None:
