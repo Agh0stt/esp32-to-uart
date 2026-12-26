@@ -154,6 +154,15 @@ def test_reply():
     assert pb.reply('RSL: STATUS5 = {"StatusNET":{"Hostname":"x"', "StatusNET") is None  # cut short
 
 
+def test_reply_also_in_the_form_logged_while_mqtt_is_connected():
+    assert pb.reply('09:22:02.383 MQT: stat/tasmota_00000A/RESULT = {"WebLog":2}', "WebLog") == 2
+    assert pb.reply('MQT: stat/tasmota_00000A/STATUS5 = {"StatusNET":{"Hostname":"x"}}', "StatusNET") == {"Hostname": "x"}
+    # what the board sends by itself is no answer to a command
+    assert pb.reply('MQT: tele/tasmota_00000A/STATE = {"WebLog":2}', "WebLog") is None
+    assert pb.reply('MQT: tele/tasmota_00000A/LWT = Online', "LWT") is None
+    assert pb.reply('RSL: RESULT = ["WebLog"]', "WebLog") is None
+
+
 def test_console_leaves_out_lines_with_the_password(tmp_path):
     import os
     secret = "correct horse battery"

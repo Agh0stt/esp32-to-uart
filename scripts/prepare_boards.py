@@ -539,13 +539,23 @@ class Console:
         raise Stop(f"The board didn't answer {command!r}.")
 
 
+# How Tasmota logs its answer to a command: `RSL: RESULT = {...}`, and while MQTT is
+# connected `MQT: stat/<topic>/RESULT = {...}`, with STATUS5 and such for RESULT after
+# a Status command. What it sends by itself (tele/.../STATE, INFO1, LWT) is no answer.
+# The MQTT form is from Tasmota's source: no board with MQTT has been tried.
+ANSWER = re.compile(r"\b(?:RSL: \S+|MQT: \S+/(?:RESULT|STATUS\d*)) = (\{.*)")
+
+
 def reply(line: str, key: str):
     """The value under `key` if this log line is Tasmota's JSON answer with it, else None."""
-    if "RSL:" not in line or "{" not in line:
+    found = ANSWER.search(line)
+    if not found:
         return None
     try:
-        answer = json.loads(line[line.index("{"):])
+        answer = json.loads(found.group(1))
     except ValueError:
+        return None
+    if not isinstance(answer, dict):
         return None
     for have, value in answer.items():
         if have.lower() == key.lower():
