@@ -28,7 +28,8 @@ def test_site_file_defaults(tmp_path):
 
 @pytest.mark.parametrize("text", [
     "ssid = example-net\n",                                   # no loghost
-    "ssid = a;b\nloghost = 192.0.2.10\n",                     # would split the Backlog line
+    "ssid = a;b\nloghost = 192.0.2.10\n",                     # would split a Backlog line
+    "ssid = 0\nloghost = 192.0.2.10\n",                       # to Tasmota: no name at all
     "ssid = example-net\nloghost = 192.0.2.10; Reset 1\n",    # a command smuggled in
     "ssid = example-net\nloghost = 192.0.2.10\nlogport = 0\n",
     "ssid = example-net\nloghost = 192.0.2.10\npassword = x\n",  # passwords don't go in files
@@ -40,8 +41,22 @@ def test_site_file_refuses(tmp_path, text):
         pb.read_site(site_file(tmp_path, text))
 
 
+def test_site_file_takes_a_name_with_braces(tmp_path):
+    # fine, as long as nothing is sent through Backlog: see test_console_sends_no_backlog
+    assert pb.read_site(site_file(tmp_path, "ssid = example{net\nloghost = 192.0.2.10\n"))["ssid"] == "example{net"
+
+
+def test_console_sends_no_backlog():
+    con = pb.Console("/nonexistent/port", lambda line: None)
+    for line in ("Backlog0 SSID1 example{net; Password3 x", "backlog WebLog 2", " Backlog2 x"):
+        with pytest.raises(pb.Stop, match="Backlog"):
+            con.send(line)
+    assert con.fd is None  # refused before the port was opened
+
+
 def test_sendable():
     assert pb.sendable("correct horse battery")
+    assert pb.sendable("with{one brace")
     for bad in ("", " lead", "trail ", "semi;colon", "new\nline", "caf\u00e9-net"):
         assert not pb.sendable(bad)
 
@@ -155,7 +170,100 @@ def test_console_leaves_out_lines_with_the_password(tmp_path):
     assert secret not in "".join(got)
 
 
+def test_a_line_that_began_while_quiet_stays_unshown(tmp_path):
+    import os
+    fifo = tmp_path / "port"
+    os.mkfifo(fifo)
+    seen = []
+    con = pb.Console(str(fifo), seen.append, "correct horse battery")
+    con._open = lambda: True
+    con.fd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+    write_end = os.open(fifo, os.O_WRONLY)
+    con.quiet = True
+    os.write(write_end, b"CMD: Password3 correct hrse")  # no line end yet, and a character lost
+    assert list(con.lines(0.3)) == []
+    con.loud()
+    os.write(write_end, b" battery\r\nRSL: RESULT = {\"Password1\":\"****\"}\r\n")
+    got = list(con.lines(0.5))
+    os.close(write_end)
+    con.close()
+    assert got == seen == [pb.WITHHELD, 'RSL: RESULT = {"Password1":"****"}']
+
+
+def boot_console(tmp_path, text):
+    import os
+    fifo = tmp_path / "port"
+    os.mkfifo(fifo)
+    con = pb.Console(str(fifo), lambda line: None)
+    con._open = lambda: True
+    con.fd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+    write_end = os.open(fifo, os.O_WRONLY)
+    os.write(write_end, text)
+    return con, write_end
+
+
+BOOT = (b"ESP-ROM:esp32c3-api1-20210207\r\n"
+        b"00:00:00.100 Project tasmota - Tasmota Version 16.1.0(uart)-3_3_0(2026-12-01T00:00:00)\r\n")
+
+
+def test_settle_stops_at_info1(tmp_path):
+    import os
+    import time
+    con, write_end = boot_console(tmp_path, BOOT + b'00:00:03.000 RSL: INFO1 = {"Info1":{"Module":"x"}}\r\n')
+    began = time.monotonic()
+    con.settle(seconds=10, after_banner=5)
+    os.close(write_end)
+    con.close()
+    assert time.monotonic() - began < 2
+
+
+def test_settle_without_wifi_goes_by_the_last_line_of_setup(tmp_path):
+    import os
+    import time
+    con, write_end = boot_console(tmp_path, BOOT)
+    began = time.monotonic()
+    con.settle(seconds=10, after_banner=0.5)
+    took = time.monotonic() - began
+    os.close(write_end)
+    con.close()
+    assert 0.4 < took < 3
+
+
+def test_settle_waits_the_whole_time_when_the_board_prints_neither(tmp_path):
+    import os
+    import time
+    con, write_end = boot_console(tmp_path, b"ESP-ROM:esp32c3-api1-20210207\r\n")
+    began = time.monotonic()
+    con.settle(seconds=1, after_banner=0.1)
+    took = time.monotonic() - began
+    os.close(write_end)
+    con.close()
+    assert took >= 1
+
+
+def test_blank_md5_is_the_md5_of_that_many_ff():
+    import hashlib
+    for size in (0, 1, 65535, 65536, 65537, 4 * 65536 + 123):
+        assert pb.blank_md5(size) == hashlib.md5(b"\xff" * size).hexdigest()
+
+
+def test_a_board_just_plugged_in_runs_11_seconds_before_its_first_restart(tmp_path):
+    import os
+    port = tmp_path / "port"
+    port.write_text("")
+    made = os.stat(port).st_ctime
+    slept = []
+    assert pb.let_run(str(port), now=lambda: made + 2, sleep=slept.append) == pytest.approx(9)
+    assert pb.let_run(str(port), now=lambda: made + 3600, sleep=slept.append) == 1.5
+    assert pb.let_run(str(port), now=lambda: made - 50, sleep=slept.append) == 11   # the clock was set back
+    assert pb.let_run(str(tmp_path / "gone"), sleep=slept.append) == 11
+    assert slept == [pytest.approx(9), 1.5, 11, 11]
+
+
 SECRET = "correct horse battery"
+STARTING = ["ESP-ROM:esp32c3-api1-20210207",
+            "00:00:00.100 Project tasmota - Tasmota Version 16.1.0(uart)-3_3_0(2026-12-01T00:00:00)",
+            'RSL: INFO1 = {"Info1":{}}']
 
 
 class FakeBoard(pb.Console):
@@ -163,8 +271,12 @@ class FakeBoard(pb.Console):
 
     settings = {}      # shared by every console in a test, as the board outlives them
     sent = []          # every command, in order
-    restarts = True    # whether the board restarts when it is given Wi-Fi settings
+    restarts = True    # whether the board restarts when it is given a Wi-Fi password
     deaf = False       # prints, but takes no command, until it is restarted through USB
+    deaf_after = None  # goes deaf once this many commands have been sent
+    mute = set()       # commands it takes but never answers
+    stuck = set()      # settings it answers for but doesn't change
+    interrupt = None   # the person presses Ctrl-C as this command is sent
 
     def __init__(self, port, log, secret=None):
         super().__init__(port, log, secret)
@@ -184,24 +296,36 @@ class FakeBoard(pb.Console):
 
     def send(self, command):
         cls = type(self)
+        if command.lower().startswith("backlog"):
+            return super().send(command)  # which refuses
+        if cls.deaf_after is not None and len(cls.sent) >= cls.deaf_after:
+            cls.deaf = True
         cls.sent.append(command)
+        name, _, value = command.partition(" ")
+        if name == cls.interrupt:
+            raise KeyboardInterrupt
         if cls.deaf:
             return
         self.queue.append(f"CMD: {command}")
-        if command.startswith("Backlog0 SSID1 "):
-            cls.settings["SSId1"] = command.split()[2].rstrip(";")
-            if cls.restarts:
-                self.queue += ["ESP-ROM:esp32c3-api1-20210207", 'RSL: INFO1 = {"Info1":{}}']
+        if name in cls.mute:
             return
-        for part in command.removeprefix("Backlog0 ").split(";"):
-            name, _, value = part.strip().partition(" ")
-            if name == "Status":
-                key = {"2": "StatusFWR", "5": "StatusNET"}[value]
-                self.queue.append("RSL: STATUS = " + pb.json.dumps({key: cls.settings[key]}))
-            elif name in cls.settings:
-                if value:
-                    cls.settings[name] = value
-                self.queue.append("RSL: RESULT = " + pb.json.dumps({name: cls.settings[name]}))
+        if name == "Password3":
+            self.queue.append('RSL: RESULT = {"Password1":"****"}')
+            if cls.restarts:
+                self.queue += STARTING
+        elif name == "SSID1":
+            cls.settings["SSId1"] = value
+            self.queue += ["RSL: RESULT = " + pb.json.dumps({"SSId1": value}), *STARTING]
+        elif name == "Status":
+            key = {"2": "StatusFWR", "5": "StatusNET"}[value]
+            self.queue.append("RSL: STATUS = " + pb.json.dumps({key: cls.settings[key]}))
+        elif name in cls.settings:
+            if value and name not in cls.stuck:
+                cls.settings[name] = value
+            self.queue.append("RSL: RESULT = " + pb.json.dumps({name: cls.settings[name]}))
+        else:  # what Tasmota answers to a command it doesn't have
+            self.queue.append("RSL: RESULT = " + pb.json.dumps(
+                {"Command": "Unknown", "Input": f"{name.upper()} {value}".strip()}))
 
 
 @pytest.fixture
@@ -212,7 +336,8 @@ def board(monkeypatch):
         "SSId1": "old-net", "LogHost": "", "LogPort": "514", "ConAllow": "none",
         "SysLog": "0", "WebLog": "2", "MqttLog": "3",   # and no FileLog, as on a build without it
     }
-    FakeBoard.sent, FakeBoard.restarts, FakeBoard.deaf = [], True, False
+    FakeBoard.sent, FakeBoard.restarts, FakeBoard.deaf, FakeBoard.deaf_after = [], True, False, None
+    FakeBoard.mute, FakeBoard.stuck, FakeBoard.interrupt = set(), set(), None
     usb_restarts = []
 
     def usb_restart(port):
@@ -229,21 +354,104 @@ def board(monkeypatch):
 SITE = {"ssid": "example-net", "loghost": "192.0.2.10", "logport": "514", "nm-connection": "example-net"}
 
 
+def password_sent():
+    return [i for i, command in enumerate(FakeBoard.sent) if SECRET in command]
+
+
 def test_configure_turns_logs_off_for_the_password_and_on_after_the_restart(board, capsys):
     shown = []
     have = pb.configure("/dev/a", SITE, False, False, shown.append)
     assert (have["ssid"], have["loghost"], have["syslog"]) == ("example-net", "192.0.2.10", "2")
     sent = FakeBoard.sent
-    password_at = next(i for i, command in enumerate(sent) if SECRET in command)
-    assert sent[password_at] == f"Backlog0 SSID1 example-net; Password3 {SECRET}"
+    [password_at] = password_sent()
+    assert sent[password_at] == f"Password3 {SECRET}"      # a command of its own
+    assert not any(command.lower().startswith("backlog") for command in sent)
     assert {"WebLog 0", "MqttLog 0"} <= set(sent[:password_at])
     assert not any(command.startswith(("WebLog ", "MqttLog ", "SysLog ")) and command[-1] != "0"
                    for command in sent[:password_at])
+    # each of the four was asked, and answered, before the password went
+    assert all(name in sent[:password_at] for name in pb.LOGS)
     assert sent[password_at + 1] == "Status 2"  # nothing but a question until it answers again
-    assert "Backlog0 WebLog 2; MqttLog 3; LogHost 192.0.2.10; LogPort 514; SysLog 2" in sent[password_at:]
+    after = sent[password_at:]
+    assert after.index("WebLog 2") < after.index("MqttLog 3") < after.index("SSID1 example-net")
+    assert after.index("SSID1 example-net") < after.index("LogHost 192.0.2.10") < after.index("SysLog 2")
     assert (FakeBoard.settings["WebLog"], FakeBoard.settings["MqttLog"]) == ("2", "3")
     assert board == []
     assert SECRET not in "".join(shown) + "".join(capsys.readouterr())
+
+
+def test_rejoin_sends_the_password_and_not_the_name(board):
+    FakeBoard.settings.update({"SSId1": "example-net", "LogHost": "192.0.2.10", "SysLog": "2"})
+    have = pb.configure("/dev/a", SITE, True, False, lambda line: None)
+    assert len(password_sent()) == 1 and have["syslog"] == "2"
+    assert not any(command.startswith(("SSID1 ", "LogHost ", "LogPort ")) for command in FakeBoard.sent)
+    assert FakeBoard.settings["SysLog"] == "2"  # off for the password, and on again
+
+
+def test_braces_in_the_name_or_the_password_stay_in_their_own_command(board, monkeypatch):
+    # Backlog would not cut "SSID1 example{net; Password3 ..." at the ; and the
+    # password would have become part of the name, which is then shown
+    secret = "pass}word{1"
+    monkeypatch.setattr(pb, "wifi_password", lambda connection: secret)
+    shown = []
+    have = pb.configure("/dev/a", dict(SITE, ssid="example{net"), False, False, shown.append)
+    assert have["ssid"] == FakeBoard.settings["SSId1"] == "example{net"
+    assert f"Password3 {secret}" in FakeBoard.sent and "SSID1 example{net" in FakeBoard.sent
+    assert [command for command in FakeBoard.sent if secret in command] == [f"Password3 {secret}"]
+    assert secret not in "".join(shown)
+
+
+def test_no_password_for_a_board_that_does_not_answer_for_every_log(board):
+    FakeBoard.mute = {"MqttLog"}
+    with pytest.raises(pb.Stop, match="didn't answer 'MqttLog'"):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert password_sent() == []
+    assert (FakeBoard.settings["WebLog"], FakeBoard.settings["MqttLog"]) == ("2", "3")  # nothing was turned off
+
+
+@pytest.mark.parametrize("silent_from", pb.LOGS)
+def test_no_password_for_a_board_that_goes_silent(board, monkeypatch, silent_from):
+    # it answers Status and the settings, then nothing: silence is not "that log is off"
+    class Silent(FakeBoard):
+        def send(self, command):
+            if command == silent_from and "ConAllow" in FakeBoard.sent:  # the settings have been read
+                FakeBoard.deaf = True
+            FakeBoard.send(self, command)
+
+    monkeypatch.setattr(pb, "Console", Silent)
+    with pytest.raises(pb.Stop, match=f"didn't answer '{silent_from}'"):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert password_sent() == []
+
+
+def test_no_password_when_the_board_goes_silent_as_the_logs_go_off(board, monkeypatch):
+    class Silent(FakeBoard):
+        def send(self, command):
+            if command == "MqttLog 0":
+                FakeBoard.deaf = True
+            FakeBoard.send(self, command)
+
+    monkeypatch.setattr(pb, "Console", Silent)
+    with pytest.raises(pb.Stop, match="didn't answer 'MqttLog 0'.*may still be turned off.*Backlog0 WebLog 2; MqttLog 3"):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert password_sent() == [] and board == []
+
+
+def test_no_password_while_the_board_logs_to_a_file(board):
+    # FileLog 11 to 14 delete the log files when they are set, so it can't be put back
+    FakeBoard.settings["FileLog"] = "13"
+    with pytest.raises(pb.Stop, match="FileLog 13.*wasn't sent.*FileLog 0"):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert password_sent() == []
+    assert not any(command.startswith("FileLog ") or command.endswith(" 0") for command in FakeBoard.sent)
+    assert (FakeBoard.settings["FileLog"], FakeBoard.settings["WebLog"]) == ("13", "2")
+
+
+def test_a_filelog_that_is_off_is_left_alone(board):
+    FakeBoard.settings["FileLog"] = "0"
+    pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert len(password_sent()) == 1
+    assert not any(command.startswith("FileLog ") for command in FakeBoard.sent)
 
 
 def test_configure_puts_the_logs_back_when_the_board_does_not_restart(board, capsys):
@@ -251,10 +459,11 @@ def test_configure_puts_the_logs_back_when_the_board_does_not_restart(board, cap
     shown = []
     with pytest.raises(pb.Stop, match="didn't restart.*turned on again, as they were"):
         pb.configure("/dev/a", SITE, False, False, shown.append)
-    password_at = next(i for i, command in enumerate(FakeBoard.sent) if SECRET in command)
+    [password_at] = password_sent()
     # restarted through USB, which empties the log, before any log is turned on again
     assert board == [password_at + 1]
     assert (FakeBoard.settings["WebLog"], FakeBoard.settings["MqttLog"], FakeBoard.settings["SysLog"]) == ("2", "3", "0")
+    assert FakeBoard.settings["SSId1"] == "old-net"  # so the next run sends both again
     assert SECRET not in "".join(shown) + "".join(capsys.readouterr())
 
 
@@ -265,9 +474,59 @@ def test_configure_says_what_to_send_when_it_cannot_put_the_logs_back(board, mon
         raise OSError("no such port")
 
     monkeypatch.setattr(pb, "usb_restart", broken)
-    with pytest.raises(pb.Stop, match="still turned off.*Backlog0 WebLog 2; MqttLog 3") as stopped:
+    with pytest.raises(pb.Stop, match="may still be turned off.*Backlog0 WebLog 2; MqttLog 3") as stopped:
         pb.configure("/dev/a", SITE, False, False, lambda line: None)
     assert SECRET not in str(stopped.value)
+
+
+def test_ctrl_c_with_the_logs_off_puts_them_back(board, capsys):
+    FakeBoard.interrupt = "Password3"
+    with pytest.raises(KeyboardInterrupt):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert (FakeBoard.settings["WebLog"], FakeBoard.settings["MqttLog"]) == ("2", "3")
+    assert "turned on again, as they were" in capsys.readouterr().err
+
+
+def test_a_second_ctrl_c_still_says_what_to_send_and_is_not_a_clean_finish(board, monkeypatch):
+    FakeBoard.interrupt = "Password3"
+
+    def interrupted(port):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pb, "usb_restart", interrupted)
+    # a Stop, which main() ends on with "STOPPED" and status 2, not "Finished." and 0
+    with pytest.raises(pb.Stop, match="Interrupted.*may still be turned off.*Backlog0 WebLog 2; MqttLog 3") as stopped:
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert SECRET not in str(stopped.value)
+    assert (FakeBoard.settings["WebLog"], FakeBoard.settings["MqttLog"]) == ("0", "0")
+
+
+def test_logs_that_do_not_come_back_on_after_a_good_restart_are_reported(board, monkeypatch):
+    FakeBoard.settings["MqttLog"] = "0"
+
+    class Sticks(FakeBoard):
+        def send(self, command):
+            if command == "WebLog 0":       # goes off, and then stays off
+                FakeBoard.settings["WebLog"] = "0"
+                FakeBoard.stuck = {"WebLog"}
+            FakeBoard.send(self, command)
+
+    monkeypatch.setattr(pb, "Console", Sticks)
+    with pytest.raises(pb.Stop, match="didn't turn WebLog on again.*may still be turned off.*Backlog0 WebLog 2"):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
+    assert len(password_sent()) == 1 and board == []  # the restart had emptied the log: no second one
+
+
+def test_a_port_that_fails_after_a_good_restart_is_reported(board, monkeypatch):
+    class Breaks(FakeBoard):
+        def send(self, command):
+            if command == "WebLog 2":
+                raise pb.Stop("The board's USB port went away while a command was being sent.")
+            FakeBoard.send(self, command)
+
+    monkeypatch.setattr(pb, "Console", Breaks)
+    with pytest.raises(pb.Stop, match="went away.*may still be turned off.*Backlog0 WebLog 2; MqttLog 3"):
+        pb.configure("/dev/a", SITE, False, False, lambda line: None)
 
 
 def test_a_deaf_board_is_restarted_through_usb(board):

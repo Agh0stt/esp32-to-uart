@@ -81,6 +81,8 @@ AS_SOLD = {
 BY_ID = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00"
 MAC_RE = re.compile(r"((?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2})")
 WITHHELD = "(a line that could have the password in it was left out)"
+# the last line Tasmota's setup() logs: "Project uart - <device name> Version 16.1.0(uart)-..."
+BANNER = re.compile(r"\bProject \S+ - .* Version ")
 RESTARTED = "(the board restarted)"  # the chip's own first line, which no setting can turn off
 # every place Tasmota can send its log to, other than USB
 LOGS = ("SysLog", "WebLog", "MqttLog", "FileLog")
@@ -114,9 +116,10 @@ def read_site(path: pathlib.Path) -> dict[str, str]:
         raise Stop(f"{path}: loghost is not a host name or an address")
     if not site["logport"].isdigit() or not 0 < int(site["logport"]) < 65536:
         raise Stop(f"{path}: logport is not a port number")
-    if not sendable(site["ssid"]) or len(site["ssid"]) > 32 or set(site["ssid"]) & set('"\\'):
-        raise Stop(f"{path}: the ssid can't be sent in one command: it has a ; a quote, a backslash "
-                   "or a character outside ASCII, or is over 32 characters")
+    if (not sendable(site["ssid"]) or len(site["ssid"]) > 32 or set(site["ssid"]) & set('"\\')
+            or site["ssid"] in ("0", "1", "?")):  # to Tasmota those three mean: none, the default, tell me
+        raise Stop(f"{path}: the ssid can't be sent as one command: it has a ; a quote, a backslash "
+                   "or a character outside ASCII, is over 32 characters, or is just 0, 1 or ?")
     if len(site["loghost"]) > 64:
         raise Stop(f"{path}: the loghost is over 64 characters")
     site.setdefault("nm-connection", site["ssid"])
@@ -124,8 +127,13 @@ def read_site(path: pathlib.Path) -> dict[str, str]:
 
 
 def sendable(text: str) -> bool:
-    """Whether Tasmota's Backlog would take this as one whole value."""
-    # Tasmota's USB console drops every byte that isn't printable ASCII.
+    """Whether Tasmota takes this whole, as the value of a command on a line of its own.
+
+    Its USB console drops every byte that isn't printable ASCII, and a command
+    loses the spaces before its value. A ; is refused as well: a line with one
+    is only safe while no Backlog is in front of it. { and } are fine, because
+    nothing here is sent through Backlog: see Console.send.
+    """
     return bool(text) and text == text.strip() and ";" not in text and text.isascii() and text.isprintable()
 
 
@@ -346,7 +354,9 @@ class Console:
 
     def __init__(self, port: str, log, secret: str | None = None):
         self.port, self.log, self.secret, self.fd, self.pending = port, log, secret, None, b""
+        self.ready = []     # whole lines that have arrived and nobody has taken yet
         self.quiet = False  # while True, nothing the board prints is shown or handed on as text
+        self.cut = False    # the next line began while it was quiet, and isn't shown either
         self.started = time.monotonic()  # when the board last restarted, as far as this knows
 
     def _open(self) -> bool:
@@ -375,9 +385,23 @@ class Console:
             self.fd = None
 
     def lines(self, seconds: float):
-        """Yield the lines that arrive within `seconds`. The port may go away and come back."""
+        """Yield the lines that arrive within `seconds`. The port may go away and come back.
+
+        A caller may stop taking lines at any one: the rest stay for the next call.
+        """
         end = time.monotonic() + seconds
-        while (left := end - time.monotonic()) > 0:
+        while True:
+            while self.ready:
+                raw = self.ready.pop(0)
+                if raw.startswith(b"ESP-ROM:"):
+                    self.started = time.monotonic()
+                line = self.shown(raw.decode("utf-8", "replace").rstrip("\r"))
+                if self.cut:
+                    self.cut, line = False, WITHHELD
+                self.log(line)
+                yield line
+            if (left := end - time.monotonic()) <= 0:
+                return
             if self.fd is None and not self._open():
                 time.sleep(min(0.25, left))
                 continue
@@ -392,16 +416,9 @@ class Console:
                 self.close()
                 self.pending = b""
                 time.sleep(min(0.25, left))
-                continue
-            if chunk:
-                self.pending += chunk
-                *whole, self.pending = self.pending.split(b"\n")
-                for raw in whole:
-                    if raw.startswith(b"ESP-ROM:"):
-                        self.started = time.monotonic()
-                    line = self.shown(raw.decode("utf-8", "replace").rstrip("\r"))
-                    self.log(line)
-                    yield line
+            elif chunk:
+                *whole, self.pending = (self.pending + chunk).split(b"\n")
+                self.ready += whole
 
     def shown(self, line: str) -> str:
         """What may be shown, and handed on, of a line the board printed."""
@@ -411,7 +428,21 @@ class Console:
             return WITHHELD
         return line
 
+    def loud(self) -> None:
+        """End the quiet. What arrived during it is dropped, and a line that began during it
+        stays unshown when its end arrives."""
+        self.quiet, self.cut = False, self.cut or bool(self.pending)
+        self.ready.clear()
+
     def send(self, command: str) -> None:
+        """Send one command on a line of its own. Never a Backlog.
+
+        Backlog cuts its line at each ; but not while the { and } before it
+        don't pair up, so a value with a { in it would swallow the command that
+        follows: a password would become part of another setting, and be shown.
+        """
+        if command.lstrip().lower().startswith("backlog"):
+            raise Stop("This script sends each command on its own, not through Backlog. Nothing was sent.")
         end = time.monotonic() + 10
         while self.fd is None and not self._open():
             if time.monotonic() > end:
@@ -429,16 +460,31 @@ class Console:
                 self.close()
                 raise Stop("The board's USB port went away while a command was being sent.") from None
 
-    def settle(self, seconds: float = 20.0) -> None:
+    def settle(self, seconds: float = 20.0, after_banner: float = 5.0) -> None:
         """Listen, and send nothing, until Tasmota has started.
 
         A byte sent before that can leave the USB console deaf: the board prints
         but takes no command, also after it restarts itself. firmware/README.md
         has what was seen.
+
+        Tasmota prints `Info1` once the network is up, which is what was tested.
+        A board with no Wi-Fi yet never prints it. For that board this goes by
+        the line `Project uart - ... Version ...`: in Tasmota 16.1.0 it is
+        the last thing setup() logs before the loop that reads the console
+        begins (tasmota.ino), and `after_banner` seconds after it are taken as
+        enough. That is from reading the source, not tried on a board without
+        Wi-Fi. With neither line, the whole of `seconds` is waited.
         """
-        for line in self.lines(seconds):
-            if "Info1" in line:
-                break
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            for line in self.lines(left):
+                if "Info1" in line:
+                    return
+                if BANNER.search(line):
+                    end = min(end, time.monotonic() + after_banner)
+                    break  # and listen again, for no longer than that
+            else:
+                return
 
     def rest(self) -> None:
         """Listen until the board has been up for 11 seconds. For before it is restarted again.
@@ -471,12 +517,22 @@ class Console:
     def level(self, name: str, new: str = "") -> str | None:
         """A log level setting, such as SysLog, after setting it if `new` is given.
 
-        None if this firmware doesn't have that setting.
+        None only if the board answered that it has no such command, as Tasmota
+        does with {"Command":"Unknown","Input":"FILELOG"}. No answer at all
+        stops: silence must never be read as "that log is off".
         """
-        value = self.ask(f"{name} {new}".strip(), name, seconds=2, attempts=2, optional=True)
-        if isinstance(value, dict):  # {"2": {"Active": "2"}}
-            value = next(iter(value), None)
-        return None if value is None else str(value)
+        command = f"{name} {new}".strip()
+        for _ in range(2):
+            self.send(command)
+            for line in self.lines(2):
+                value = reply(line, name)
+                if isinstance(value, dict):  # {"2": {"Active": "2"}}
+                    value = next(iter(value), None)
+                if value is not None:
+                    return str(value)
+                if reply(line, "Command") == "Unknown" and str(reply(line, "Input")).upper().split(" ")[0] == name.upper():
+                    return None
+        raise Stop(f"The board didn't answer {command!r}.")
 
 
 def reply(line: str, key: str):
@@ -520,7 +576,8 @@ def joined(con: Console, seconds: float, required: bool) -> dict[str, str]:
             if not required:
                 return have
             raise Stop(f"The board hasn't joined the Wi-Fi after {seconds:.0f} seconds. Its settings were "
-                       "written; check the network name and password, and that the network is in range.")
+                       "written; check the network name and password, and that the network is in range. "
+                       "--rejoin sends the password again.")
         for _ in con.lines(3):
             pass
 
@@ -551,21 +608,92 @@ def awake(con: Console) -> str:
     return answer.get("Version", "")
 
 
-def put_back(con: Console, levels: dict[str, str], sent: bool) -> str:
-    """Turn the logs on again after a failure. Returns a sentence that says how that went."""
-    by_hand = ("Its logs are still turned off. To turn them on again, restart the board "
-               "(unplug it and plug it in), then send it: Backlog0 "
-               + "; ".join(f"{name} {was}" for name, was in levels.items()))
+def by_hand(levels: dict[str, str]) -> str:
+    """What to tell the person when the logs may have been left off."""
+    return ("Its logs may still be turned off. To turn them on again, restart the board "
+            "(unplug it and plug it in), then send it: Backlog0 "
+            + "; ".join(f"{name} {was}" for name, was in levels.items()))
+
+
+def put_back(con: Console, levels: dict[str, str], restart: bool) -> bool:
+    """Turn the logs on again after a failure. True if they are as they were."""
     try:
-        con.quiet = False
-        if sent:  # its log may hold the line with the password: only a restart empties it
+        con.loud()
+        if restart:  # its log may hold the line with the password: only a restart empties it
             con.usb_restart()
             awake(con)
-        if any(con.level(name, was) != was for name, was in levels.items()):
-            return by_hand
-    except Exception:  # whatever went wrong, the person needs the commands
-        return by_hand
-    return "Its logs were turned on again, as they were."
+        return all(con.level(name, was) == was for name, was in levels.items())
+    except BaseException:  # also a second Ctrl-C: whatever went wrong, the person needs the commands
+        return False
+
+
+def send_password(con: Console) -> None:
+    """Give the board the Wi-Fi password in `con.secret`, so that it is logged nowhere.
+
+    Tasmota writes each command it is given into its log, and that log goes
+    wherever SysLog, WebLog, MqttLog and FileLog send it. All are off first, and
+    stay off until the restart has emptied the log: turned on sooner, syslog
+    would send the line with the password after all. Every one of the four has
+    to answer, with a level or with "no such command", before the password goes.
+    """
+    levels = {name: con.level(name) for name in LOGS}
+    if levels["FileLog"] not in (None, "0"):
+        # FileLog can't be put back: 11 to 14 delete the board's log files when they are set
+        raise Stop(f"The board writes its log to a file (FileLog {levels['FileLog']}), which this script "
+                   "doesn't turn off, because turning it on again can delete the log files. The password "
+                   "wasn't sent. Send the board FileLog 0 yourself, run this again, and set FileLog after.")
+    was_on = {name: was for name, was in levels.items() if was not in (None, "0")}
+    in_log = False  # whether the board's log may hold the line with the password
+    try:
+        for name in was_on:
+            if con.level(name, "0") != "0":
+                raise Stop(f"The board didn't turn {name} off, so the password wasn't sent to it.")
+        if any(con.level(name) not in (None, "0") for name in LOGS):
+            raise Stop("The board still logs somewhere, so the password wasn't sent to it.")
+        con.rest()  # the board restarts when it gets a password, and it was restarted just now
+        con.quiet = in_log = True
+        try:
+            con.send(f"Password3 {con.secret}")
+            print("Sent the Wi-Fi password; the board restarts", flush=True)
+            restarted = any(line == RESTARTED for line in con.lines(20))
+        finally:
+            con.loud()
+        if not restarted:
+            raise Stop("The board didn't restart after the Wi-Fi password.")
+        in_log = False
+        awake(con)
+        for name, was in was_on.items():
+            if con.level(name, was) != was:
+                raise Stop(f"The board didn't turn {name} on again.")
+    except BaseException as error:
+        # Never leave a board with its logs off without saying so, and never call that finished.
+        if not was_on:
+            raise
+        if put_back(con, was_on, in_log):
+            note = "Its logs were turned on again, as they were."
+            if isinstance(error, Stop):
+                raise Stop(f"{error} {note}") from None
+            print(f"\n{note}", file=sys.stderr)
+            raise
+        what = (str(error) if isinstance(error, Stop) else
+                "Interrupted." if isinstance(error, KeyboardInterrupt) else f"{type(error).__name__}: {error}")
+        raise Stop(f"{what.replace(con.secret, '(left out)')} {by_hand(was_on)}") from None
+
+
+def set_ssid(con: Console, ssid: str) -> None:
+    """Give the board the Wi-Fi name, in a command of its own, and wait for the restart that follows.
+
+    Tasmota restarts between one and two seconds after an SSID or a Password
+    command (restart_flag in support_tasmota.ino), so a second line sent after
+    the first could arrive as the board starts, which is when a byte can leave
+    USB deaf. Each of the two therefore gets its own restart.
+    """
+    con.rest()
+    con.send(f"SSID1 {ssid}")  # once only: sent again, it could arrive as the board starts
+    print("Sent the Wi-Fi name; the board restarts to join", flush=True)
+    if not any(line.startswith("ESP-ROM:") for line in con.lines(20)):
+        raise Stop("The board didn't restart after the Wi-Fi name.")
+    awake(con)
 
 
 def configure(port: str, site: dict[str, str], rejoin: bool, dry_run: bool, log) -> dict[str, str]:
@@ -579,54 +707,21 @@ def configure(port: str, site: dict[str, str], rejoin: bool, dry_run: bool, log)
         need_wifi = rejoin or have["ssid"] != site["ssid"]
         need_log = (have["loghost"], have["logport"], have["syslog"]) != (site["loghost"], site["logport"], "2")
         if dry_run:
-            print("Would " + ("join the Wi-Fi and set syslog" if need_wifi else
+            print("Would " + ("join the Wi-Fi and set syslog" if need_wifi and need_log else
+                              "join the Wi-Fi" if need_wifi else
                               "set syslog" if need_log else "change no setting"), flush=True)
             return have if need_wifi else joined(con, 30, required=False)
-        log_commands = f"LogHost {site['loghost']}; LogPort {site['logport']}; SysLog 2"
         if need_wifi:
             con.secret = wifi_password(site["nm-connection"])
-            # Tasmota writes each command it is given into its log, and that log
-            # goes wherever these four send it. All go off first, and stay off
-            # until the restart has emptied the log: turned on sooner, syslog
-            # would send the line with the password after all.
-            was_on = {name: was for name in LOGS if (was := con.level(name)) not in (None, "0")}
-            sent = False
-            try:
-                for name in was_on:
-                    if con.level(name, "0") != "0":
-                        raise Stop(f"The board didn't turn {name} off, so the password wasn't sent to it.")
-                if any(con.level(name) not in (None, "0") for name in LOGS):
-                    raise Stop("The board still logs somewhere, so the password wasn't sent to it.")
-                con.rest()  # the board restarts when it gets these, and it was restarted just now
-                con.quiet = sent = True
-                try:
-                    con.send(f"Backlog0 SSID1 {site['ssid']}; Password3 {con.secret}")
-                    print("Sent the Wi-Fi settings; the board restarts to join", flush=True)
-                    restarted = any(line == RESTARTED for line in con.lines(20))
-                finally:
-                    con.quiet = False
-                if not restarted:
-                    raise Stop("The board didn't restart after the Wi-Fi settings.")
-                awake(con)
-            except BaseException as error:
-                # Never leave a board with its logs off without saying so.
-                note = put_back(con, was_on, sent) if was_on else ""
-                if isinstance(error, Stop):
-                    raise Stop(f"{error} {note}".strip()) from None
-                if note:
-                    print(f"\n{note}", file=sys.stderr)
-                raise
-            restore = [f"{name} {was}" for name, was in was_on.items() if name != "SysLog"]
-            con.send("Backlog0 " + "; ".join([*restore, log_commands]))
-            for _ in con.lines(3):
-                pass
-            kept = [name for name, was in was_on.items() if name != "SysLog" and con.level(name) != was]
-            if kept:
-                raise Stop("The board didn't turn these logs on again: " + ", ".join(kept))
-        elif need_log:
-            con.send(f"Backlog0 {log_commands}")
-            for _ in con.lines(3):
-                pass
+            # The password goes first. If anything stops this before the name is
+            # set, the next run still sees another name and sends both again.
+            send_password(con)
+            if have["ssid"] != site["ssid"]:
+                set_ssid(con, site["ssid"])
+        if need_log:
+            con.ask(f"LogHost {site['loghost']}", "LogHost")
+            con.ask(f"LogPort {site['logport']}", "LogPort")
+            con.level("SysLog", "2")
         have = joined(con, 90, required=True)
         wrong = [key for key, want in (("ssid", site["ssid"]), ("loghost", site["loghost"]),
                                        ("logport", site["logport"]), ("syslog", "2")) if have[key] != want]
