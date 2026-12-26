@@ -647,6 +647,25 @@ def wait_for(port: str, seconds: float) -> None:
     time.sleep(1.0)
 
 
+def let_run(port: str, now=time.time, sleep=time.sleep) -> float:
+    """Wait until the board has been on USB for 11 seconds, and return how long that took.
+
+    Looking at the flash restarts the board. Tasmota counts a restart within
+    10 seconds of the one before, here the plugging in, as the start of a loop
+    (`FRC: Some settings have been reset (2)` in its log). Whether a board
+    runs Tasmota isn't known before the flash is read, so every board waits.
+    """
+    try:
+        age = now() - os.stat(port).st_ctime  # the port is made when the board appears on USB
+    except OSError:
+        age = 0.0
+    wait = min(11.0, max(1.5, 11.0 - age))  # 1.5: let a port that has just appeared settle
+    if wait > 2:
+        print(f"Letting the board run for {wait:.0f} seconds before it is restarted", flush=True)
+    sleep(wait)
+    return wait
+
+
 def prepare(mac: str, port: str, site: dict[str, str], images: dict[str, bytes], args, listing: pathlib.Path) -> None:
     print(f"\n=== Board {mac} at {datetime.datetime.now().astimezone().isoformat(timespec='seconds')}", flush=True)
     kind, written = flash(port, mac, images, args.dry_run)
@@ -699,7 +718,7 @@ def main() -> int:
                 time.sleep(1)
                 continue
             waiting = False
-            time.sleep(1.5)  # let a board that was just plugged in settle
+            let_run(boards[mac])
             prepare(mac, boards[mac], site, images, args, listing)
             if args.once or args.mac or args.dry_run:
                 return 0
