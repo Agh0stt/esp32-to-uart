@@ -17,14 +17,15 @@ Checked in the source of Tasmota 16.1.0:
 * It keeps nothing from before a client connects or while the Wi-Fi is down.
 * Its allow list takes one address, and is forgotten at a restart.
 
-`driver/xdrv_41_0_console_bridge.ino` takes that bridge's place. Two of
-Tasmota's own files are changed, [for USB](#usb-stays-on) and [for restarts](#settings-sent-just-before-a-restart).
+`driver/xdrv_41_0_console_bridge.ino` takes that bridge's place. Tasmota's
+own files are changed in three places: [for USB](#usb-stays-on),
+[for restarts](#settings-sent-just-before-a-restart) and [for passwords](#passwords-stay-out-of-the-log).
 
 | File | Does |
 |---|---|
 | `driver/console_core.h` | buffer, syslog lines, TCP and telnet. Plain C, so it is tested on a PC |
 | `driver/xdrv_41_0_console_bridge.ino` | joins it to Tasmota: UART, settings, commands, web page |
-| `patches/` | the two changes to Tasmota itself, GPL-3.0 |
+| `patches/` | the changes to Tasmota itself, GPL-3.0 |
 | `overlay/` | build settings, and the pins: GPIO3 *TCP Rx*, GPIO4 *TCP Tx* |
 
 It always uses the ESP32-C3's UART1. Don't set up another serial device in Tasmota
@@ -52,7 +53,8 @@ other wires off, hold **BOOT** and plug USB in.
 
 It also reads out whatever came in over USB before Tasmota started. Up to 0.1.1, one
 such byte left the USB console printing but deaf to commands, until a reset through USB.
-**The cure isn't tested on a board yet**, and the emulator has no USB.
+Tested on one SuperMini with 0.1.2, on 2026-12-26: three times out of three, a command
+sent at the chip's first line was thrown away, and USB answered after `Info1`.
 
 ## Settings sent just before a restart
 
@@ -63,6 +65,26 @@ saves once more at the last moment.
 
 `/cm` also takes commands without a `Referer` here (`SetOption128 1`), as gdoc2netcfg
 and similar tools send them. Set a `WebPassword`: it is what keeps others out.
+
+## Passwords stay out of the log
+
+As released, Tasmota logs `WebPassword secret` as it was typed, and answers it with the
+password. It keeps its log in memory while `SysLog` is 0, and sends all of it when
+`SysLog` is turned on. [patches/hide-passwords.patch](patches/hide-passwords.patch) puts
+asterisks there instead, from 0.1.3:
+
+* what follows `Password`, `WebPassword`, `MqttPassword` or `WifiTest` is left out of
+  every log line, with the rest of that line;
+* those commands always answer `****`, over HTTP and MQTT too.
+
+A password in a command with a typing error, such as `Pasword1 secret`, is still
+logged. So is one that a rule or a script keeps under another name.
+
+## Which release
+
+`Status 2` and the foot of the web page show it, from 0.1.3: `16.1.0(uart-0.1.3)` is this
+firmware's 0.1.3 on Tasmota 16.1.0. Before that they show only `16.1.0(uart)`.
+It is set in `overlay/platformio_override.ini`.
 
 ## Commands
 

@@ -23,7 +23,7 @@ layout.
 |---|---|
 | 1. Wiring diagrams | drawn. A Pi 5 has been read through the 40-pin header; **reset, flow control and the other models aren't tested yet** |
 | 2. Console bridge | passes its tests on a PC against real conserver, rsyslog and telnet |
-| 3. Firmware for the ESP32-C3 | runs on a SuperMini: Wi-Fi, syslog, a whole Pi 5 boot, and conserver both ways. Release 0.1.2 is tested in an emulator, with dropped networks and power cuts, and **not on a board yet** |
+| 3. Firmware for the ESP32-C3 | runs on a SuperMini: Wi-Fi, syslog, a whole Pi 5 boot, and conserver both ways. Dropped networks and power cuts are tested in an emulator only |
 | 4. Wiring and firmware confirmed on the bench | started with a Pi 5 |
 
 ## Wiring
