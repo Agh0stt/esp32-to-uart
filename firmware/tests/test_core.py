@@ -161,3 +161,35 @@ def test_empty_list_allows_nobody_and_any_allows_all(core):
     assert n == 0 and not core.lib.con_allowed(nets, n, 0x7F000001)
     nets, n = allow(core, "any")
     assert n == 1 and core.lib.con_allowed(nets, n, 0xCB007105)
+
+
+def looks(core, signal, seconds, start=0):
+    """When the adapter looks for a stronger access point. signal(t) is dBm, or None for no Wi-Fi."""
+    r = core.ffi.new("con_roam_t *")
+    at = []
+    for t in range(seconds):
+        dbm = signal(t)
+        if core.lib.con_roam(r, dbm is not None, dbm or 0, (start + t) & 0xFFFFFFFF):
+            at.append(t)
+    return at
+
+
+def test_good_signal_never_looks(core):
+    assert looks(core, lambda t: -70, 86400) == []
+
+
+@pytest.mark.parametrize("start", [0, 2**32 - 100], ids=["from start", "over the end of the counter"])
+def test_weak_signal_looks_soon_then_less_and_less_often(core, start):
+    minutes = [0, 5, 15, 35, 75, 115, 155]
+    assert looks(core, lambda t: -71, 160 * 60, start) == [30 + 60 * m for m in minutes]
+
+
+def test_a_short_dip_does_not_look(core):
+    assert looks(core, lambda t: -85 if t % 60 < 30 else -60, 3600) == []
+
+
+def test_after_a_better_access_point_or_a_lost_one_it_starts_over(core):
+    # weak, then a stronger one from 100 to 200 s, then weak again
+    assert looks(core, lambda t: -60 if 100 <= t < 200 else -85, 260) == [30, 230]
+    # the same with the Wi-Fi gone in between
+    assert looks(core, lambda t: None if 100 <= t < 200 else -85, 260) == [30, 230]

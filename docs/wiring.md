@@ -107,6 +107,12 @@ The two differ only in where the reset wire, white from GPIO5, goes:
   computer would feed each other. Take the red wire off to write firmware over
   USB.
 * Red goes to **5V**, never to 3V3 or a GPIO.
+* **The Pi's supply has to carry both.** While it sends over Wi-Fi the ESP32-C3 takes up to
+  335 mA for moments ([datasheet](https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf),
+  Wi-Fi current consumption). A Pi 5 is made for a 5 V, 5 A supply, such as Raspberry Pi's
+  27 W one; use that when an adapter hangs on it, above all with other things on its USB ports.
+* **To see if it is enough:** `vcgencmd get_throttled` should say `0x0` after some hours, and
+  `dmesg | grep -i undervoltage` nothing. How much an adapter adds isn't measured yet.
 * The adapter starts together with the Pi and restarts, with an empty buffer,
   whenever the Pi loses power. A crash, a reboot or a shutdown that leaves the
   5 V on doesn't affect it. [What it can miss](#what-the-adapter-can-miss) is below.

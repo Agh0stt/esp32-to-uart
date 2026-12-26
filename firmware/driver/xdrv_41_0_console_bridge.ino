@@ -89,6 +89,8 @@ struct {
   uint32_t       syslog_wait = 0;
   uint32_t       syslog_lines = 0;
   bool           syslog_up = false;
+  con_roam_t     roam = {};
+  uint32_t       roams = 0;                // times it looked for a stronger access point
 } Con;
 
 /*********************************************************************************************\
@@ -629,6 +631,31 @@ const char HTTP_CON_STATUS[] PROGMEM =
 #endif  // USE_WEBSERVER
 
 /*********************************************************************************************\
+ * Wi-Fi
+\*********************************************************************************************/
+
+void ConWifi(void) {
+  bool connected = (WL_CONNECTED == WiFi.status()) && (WL_CONNECTED == Wifi.status) && WifiHasIP();
+  if (connected) {
+    // Tasmota notes the access point only when it had seen the connection down, so after a quick
+    // move to a stronger one it would go back to the weak one at the next start.
+    const uint8_t *bssid = WiFi.BSSID();
+    if (bssid && memcmp(Settings->wifi_bssid, bssid, sizeof(Settings->wifi_bssid))) {
+      memcpy(Settings->wifi_bssid, bssid, sizeof(Settings->wifi_bssid));
+      Settings->wifi_channel = WiFi.channel();
+    }
+  }
+  bool may = connected && Settings->flag3.use_wifi_rescan &&           // SetOption57
+             !strlen(SettingsText(SET_APBSSID1 + Settings->sta_active)) &&  // no access point was chosen by hand
+             !Wifi.config_type && !TasmotaGlobal.restart_flag && !TasmotaGlobal.ota_state_flag;
+  if (con_roam(&Con.roam, may, may ? WiFi.RSSI() : 0, TasmotaGlobal.uptime) && !Wifi.scan_state) {
+    AddLog(LOG_LEVEL_INFO, PSTR("CON: Weak Wi-Fi, %d dBm: looking for a stronger access point"), WiFi.RSSI());
+    Con.roams++;
+    Wifi.scan_state = 2;                   // WifiCheck() does the rest, and moves for 10 dB or more
+  }
+}
+
+/*********************************************************************************************\
  * Interface
 \*********************************************************************************************/
 
@@ -650,6 +677,9 @@ bool Xdrv41(uint32_t function) {
       break;
     case FUNC_ACTIVE:
       result = Con.on;
+      break;
+    case FUNC_EVERY_SECOND:
+      ConWifi();
       break;
     default:
       if (!Con.on) { break; }

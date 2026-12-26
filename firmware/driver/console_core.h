@@ -587,6 +587,42 @@ static inline void con_server_poll(con_server_t *s) {
   }
 }
 
+/* ---------- a better access point ----------
+ * Tasmota looks for a stronger access point every 44 minutes. A board that sits on a weak
+ * one should not wait that long: look after half a minute, then after 5, 10, 20 and
+ * 40 minutes more. Looking takes the radio off its channel for a few seconds, so never do
+ * it here while the signal is good. */
+#ifndef CON_WIFI_WEAK_DBM
+#define CON_WIFI_WEAK_DBM  (-70)
+#endif
+#define CON_ROAM_FIRST_S   30u
+#define CON_ROAM_AGAIN_S   300u
+#define CON_ROAM_MAX_S     2400u
+
+typedef struct {
+  uint32_t due_s;                          // when to look, if it stays weak until then
+  uint32_t wait_s;                         // and how long after that to look again
+  bool     weak;
+} con_roam_t;
+
+/* Call this once a second. True: look for a stronger access point now. */
+static inline bool con_roam(con_roam_t *r, bool connected, int rssi, uint32_t now_s) {
+  if (!connected || rssi >= CON_WIFI_WEAK_DBM) {
+    r->weak = false;
+    return false;
+  }
+  if (!r->weak) {
+    r->weak = true;
+    r->due_s = now_s + CON_ROAM_FIRST_S;
+    r->wait_s = CON_ROAM_AGAIN_S;
+    return false;
+  }
+  if ((int32_t)(now_s - r->due_s) < 0) { return false; }
+  r->due_s = now_s + r->wait_s;
+  r->wait_s = r->wait_s * 2 > CON_ROAM_MAX_S ? CON_ROAM_MAX_S : r->wait_s * 2;
+  return true;
+}
+
 #ifdef __cplusplus
 }
 #endif
