@@ -47,12 +47,18 @@ uv run scripts/prepare_boards.py config/mysite.txt
 Plug in one SuperMini, with no wires on it. For each board the script:
 
 1. reads three short pieces of the flash to see what is on it. A board as sold, or
-   an empty one, is erased and gets the full image. A board with an older release of
-   this firmware gets the two images that keep its settings. A board that is up to
-   date is not written. **Anything else stops the script**, with nothing written;
-2. checks what it wrote against the image's SHA-256;
-3. joins the Wi-Fi and sets `LogHost`, `LogPort` and `SysLog 2`, if they differ;
-4. prints one row with the board's name, MAC and address, and adds it to
+   one whose whole flash is empty, is erased and gets the full image. A board with
+   an older release of this firmware gets the two images that keep its settings. A
+   board that is up to date is not written. **Anything else stops the script**, with
+   nothing written;
+2. checks the image files against their SHA-256 before writing, and has the chip hash
+   what was written;
+3. restarts the board through USB, and waits until Tasmota has started before it
+   sends anything;
+4. joins the Wi-Fi, if the board has another name set for it or none, and sets
+   `LogHost`, `LogPort` and `SysLog 2`, if they differ. `--rejoin` sends the Wi-Fi
+   name and password also when the name is already right, for a changed password;
+5. prints one row with the board's name, MAC and address, and adds it to
    `config/mysite.boards.tsv`, which git ignores.
 
 Then it waits for the next board. A board in that list is not done again, unless you
@@ -60,17 +66,35 @@ name it with `--mac`. With two boards plugged in that aren't in the list, it sto
 and doesn't choose. `--dry-run` says what it would do and writes nothing; the board
 still restarts once.
 
+The list is written beside the site file. Keep the site file in `config/`, or
+outside this repository: the script stops if git would not ignore the list.
+
 * **The Wi-Fi password** comes from the connection that NetworkManager has saved for
   that network, and is asked for if there is none. It is never shown, written to a
   file or passed as an argument. Tasmota logs each command it is given, so the
-  script turns syslog off before it sends the password, and on again after.
+  script first turns off `SysLog`, `WebLog`, `MqttLog` and `FileLog`, shows nothing
+  the board prints while the password is sent, and puts them back after the restart
+  that empties the log. The name and the password must be plain ASCII without `;`.
+  If something fails while the logs are off, the script restarts the board through
+  USB if the password was already sent, and turns them on again as they were. If it
+  can't, it says so, with the command to send.
+* **After a restart the script only listens** until Tasmota prints its `Info1` line.
+  A byte sent sooner can leave the USB console deaf, see
+  [firmware/README.md](../firmware/README.md#usb-stays-on). If the board doesn't
+  answer, the script resets it through USB once. It also lets the board run for 11
+  seconds before a second restart: Tasmota starts to reset settings when restarts
+  follow each other within 10.
 * **`ConAllow` is left alone.** A new board lets nobody in. Set `ConAllow`,
   `WebPassword`, `Hostname` and `ConName` per board, as above.
 * The images come from this repository's `firmware-<release>` branch, and are
   checked against the SHA-256 in the script.
-* **Tested** on one SuperMini that was already set up: recognised, not written, no
-  setting changed. **Not tested yet:** a board as sold, an older release, and the
-  first join.
+* **Tested** on one SuperMini that was already set up with release 0.1.1, on
+  2026-12-26: recognised, not written, no setting changed (`--dry-run`, and without);
+  and `--rejoin` to the network it was already on: logs off, password sent, restart,
+  logs on again, same address. **Not tested yet:** a board as sold or an empty one
+  (erase, full image, first join), the update from 0.1.0, a board that doesn't get
+  onto the Wi-Fi, a failure while the logs are off (only in the unit tests, against
+  a made-up board), and a second site.
 
 ## 2. conserver
 
