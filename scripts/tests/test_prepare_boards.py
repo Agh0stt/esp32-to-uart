@@ -760,6 +760,14 @@ def test_ctrl_c_during_a_write_is_not_a_clean_finish_and_the_next_run_repairs_it
     assert pb.not_whole(chip, chip.images) == []
 
 
+def test_the_by_hand_step_names_the_images_that_keep_the_settings():
+    message = pb.INTERRUPTED_WRITE
+    assert f"{pb.SAFEBOOT} at 0x10000 and {pb.APP} at 0xe0000" in message
+    assert f"{pb.FACTORY} at 0" in message and "clears the settings" in message
+    with pytest.raises(pb.Stop, match="Nothing was written.*at 0x10000 and .* at 0xe0000.*clears the settings"):
+        pb.plan("unknown", b"")
+
+
 def run_main(monkeypatch, tmp_path, prepare, boards=None):
     site = site_file(tmp_path, "ssid = example-net\nloghost = 192.0.2.10\n")
     monkeypatch.setattr(sys, "argv", ["prepare_boards.py", str(site)])
