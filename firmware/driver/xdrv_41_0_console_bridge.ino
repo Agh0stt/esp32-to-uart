@@ -411,7 +411,8 @@ void ConSyslogLoop(bool network) {
     Con.syslog_ip = (uint32_t)ip;
     Con.syslog_hash = hash;
     Con.syslog_up = true;
-    Con.syslog_up_ms = millis();
+    // Counted from the first connection only: without a clock, a later drop has no reason to wait again.
+    if (!Con.syslog_up_ms) { Con.syslog_up_ms = millis() | 1; }
     char msg[96];
     snprintf_P(msg, sizeof(msg), PSTR("[" CON_TAG ": connected, %u bytes waiting]"), con_lines_waiting(&Con.ring, &Con.lines));
     ConSyslogSend(msg, millis());
@@ -445,12 +446,21 @@ void ConLoop(void) {
 \*********************************************************************************************/
 
 const char kConCommands[] PROGMEM = "Con|"  // Prefix
-  "Port|Allow|Write|Protocol|Replay|Syslog|Name|Baud|Serial|Flow|Break|ResetMode|Reset|Status";
+  "Port|Allow|Write|Protocol|Replay|Syslog|Name|Baud|Serial|Flow|Break|ResetMode|Reset|Status|Config";
 
 void (* const ConCommand[])(void) PROGMEM = {
   &CmndConPort, &CmndConAllow, &CmndConWrite, &CmndConProtocol, &CmndConReplay, &CmndConSyslog, &CmndConName,
   &CmndConBaud, &CmndConSerial, &CmndConFlow, &CmndConBreak,
-  &CmndConResetMode, &CmndConReset, &CmndConStatus };
+  &CmndConResetMode, &CmndConReset, &CmndConStatus, &CmndConConfig };
+
+void CmndConConfig(void) {
+  // Every setting at once, by the name of its command, so that a tool can compare them with what it wants.
+  Response_P(PSTR("{\"%s\":{\"ConName\":\"%s\",\"ConAllow\":\"%s\",\"ConPort\":%u,\"ConProtocol\":%u,\"ConWrite\":%u,"
+                  "\"ConReplay\":%u,\"ConSyslog\":%u,\"ConBaud\":%u,\"ConSerial\":\"%s\",\"ConFlow\":%u,\"ConResetMode\":%u}}"),
+             XdrvMailbox.command, ConName(), ConSettings.allow[0] ? ConSettings.allow : "none", ConSettings.port,
+             ConSettings.protocol, ConSettings.write, ConSettings.replay, ConSettings.syslog, ConSettings.baud,
+             GetSerialConfig(ConSettings.config).c_str(), ConSettings.flow, ConSettings.reset);
+}
 
 void CmndConPort(void) {
   if (XdrvMailbox.data_len && XdrvMailbox.payload >= 0 && XdrvMailbox.payload <= 65535) {

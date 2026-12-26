@@ -11,7 +11,7 @@ SPDX-License-Identifier: Apache-2.0
     uv run firmware/build.py --clean    # wipe the .pio build directory first
 
 This copies in one driver, its header and the build settings, and applies
-patches/usb-console.patch to Tasmota. PlatformIO is pioarduino, the fork Tasmota builds with, run
+the two changes in patches/ to Tasmota. PlatformIO is pioarduino, the fork Tasmota builds with, run
 as `uv tool run --from pioarduino==6.2.0 pio`. The layout follows
 mithro/esp32-to-gps.
 """
@@ -48,8 +48,8 @@ OVERLAY = {
     "driver/console_core.h": "tasmota/include/console_core.h",
     "driver/xdrv_41_0_console_bridge.ino": "tasmota/tasmota_xdrv_driver/xdrv_41_0_console_bridge.ino",
 }
-# Without this, Tasmota turns USB off when it sees no computer in the first 250 ms.
-PATCH = "patches/usb-console.patch"
+# USB stays on without a computer, and settings sent just before a restart are kept.
+PATCHES = ["patches/usb-console.patch", "patches/save-before-restart.patch"]
 PATCHED = ["tasmota/tasmota.ino", "tasmota/tasmota_support/support_tasmota.ino"]
 
 
@@ -74,7 +74,8 @@ def checkout() -> None:
     changed = git("status", "--porcelain", "--untracked-files=no")
     if changed:
         raise SystemExit("The Tasmota checkout has changes this build did not make:\n" + changed)
-    run(["git", "apply", os.path.join(HERE, PATCH)], cwd=TREE)
+    for patch in PATCHES:
+        run(["git", "apply", os.path.join(HERE, patch)], cwd=TREE)
 
 
 def main() -> None:

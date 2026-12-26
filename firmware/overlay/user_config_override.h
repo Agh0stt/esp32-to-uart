@@ -26,6 +26,10 @@
 #undef  APP_TIMEZONE
 #define APP_TIMEZONE        0           // UTC until it is set; 99 would be Tasmota's Amsterdam rules
 
+#ifndef DISABLE_REFERER_CHK
+#define DISABLE_REFERER_CHK             // SetOption128: commands over HTTP, as gdoc2netcfg sends them, without a Referer.
+#endif                                  // Set a WebPassword: without one, anyone on the network can send them.
+
 #undef  APP_DISABLE_POWERCYCLE
 #define APP_DISABLE_POWERCYCLE true     // SetOption65: seven quick power cycles would forget all settings,
                                         // and the Pi is what switches the adapter's power

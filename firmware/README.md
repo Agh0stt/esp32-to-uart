@@ -4,7 +4,7 @@ Tasmota for an ESP32-C3 SuperMini wired to a Raspberry Pi, as in
 [docs/wiring.md](../docs/wiring.md).
 
 > [!WARNING]
-> Runs on a SuperMini, but not tested yet with Wi-Fi or a Pi.
+> Tested on one SuperMini with one Pi 5. The reset and flow control wires aren't tested yet.
 
 ## Why a driver of its own
 
@@ -17,14 +17,14 @@ Checked in the source of Tasmota 16.1.0:
 * It keeps nothing from before a client connects or while the Wi-Fi is down.
 * Its allow list takes one address, and is forgotten at a restart.
 
-`driver/xdrv_41_0_console_bridge.ino` takes that bridge's place. One of
-Tasmota's own files is changed, [for USB](#usb-stays-on).
+`driver/xdrv_41_0_console_bridge.ino` takes that bridge's place. Two of
+Tasmota's own files are changed, [for USB](#usb-stays-on) and [for restarts](#settings-sent-just-before-a-restart).
 
 | File | Does |
 |---|---|
 | `driver/console_core.h` | buffer, syslog lines, TCP and telnet. Plain C, so it is tested on a PC |
 | `driver/xdrv_41_0_console_bridge.ino` | joins it to Tasmota: UART, settings, commands, web page |
-| `patches/` | the one change to Tasmota itself, GPL-3.0 |
+| `patches/` | the two changes to Tasmota itself, GPL-3.0 |
 | `overlay/` | build settings, and the pins: GPIO3 *TCP Rx*, GPIO4 *TCP Tx* |
 
 It always uses the ESP32-C3's UART1. Don't set up another serial device in Tasmota
@@ -50,18 +50,36 @@ boards. Version 0.1.0 of this firmware didn't have it.
 If USB doesn't come up all the same, the chip's own loader always has it: take the
 other wires off, hold **BOOT** and plug USB in.
 
-**Known problem: a byte sent too early leaves USB deaf.** Tested on one board, on
-2026-12-26. The board was restarted with `Restart 1` over the network, and one
-`Status 2` was sent over USB as the chip printed its first line (`ESP-ROM:`), before
-Tasmota had started. From then on the board still printed its log over USB, but
-answered no command there. The web page and the network went on working. Two more
-`Restart 1`, with nothing sent until Tasmota had printed its `Info1` line, did not
-bring it back; the commands sent to check were themselves never read. A reset
-through USB (`esptool` does one when it finishes) did, every time. Unplugging was
-not tried. So: after a restart, send nothing until Tasmota has printed its start-up
-lines. [scripts/prepare_boards.py](../scripts/prepare_boards.py) waits for `Info1`
-(or, for a board with no Wi-Fi, 5 seconds after the `Project uart` line), and
-resets the board through USB once if it gets no answer.
+It also reads out whatever came in over USB before Tasmota started. Up to 0.1.1, one
+such byte left the USB console printing but deaf to commands, until a reset through USB.
+
+Both were tried on one SuperMini, on 2026-12-26:
+
+* **0.1.1 and earlier go deaf.** The board was restarted with `Restart 1` over the
+  network, and one `Status 2` was sent over USB as the chip printed its first line
+  (`ESP-ROM:`), before Tasmota had started. From then on the board still printed its
+  log over USB, but answered no command there. The web page and the network went on
+  working. Two more `Restart 1`, with nothing sent until Tasmota had printed its
+  `Info1` line, did not bring it back. A reset through USB (`esptool` does one when it
+  finishes) did, every time. Unplugging was not tried.
+* **0.1.2 doesn't.** Three times the board was restarted and one command was sent over
+  USB while the chip was loading. Each time USB answered after the `Info1` line.
+  The emulator has no USB, so that one board is all the cure has been tried on.
+
+[scripts/prepare_boards.py](../scripts/prepare_boards.py) also meets older releases,
+so after a restart it sends nothing until Tasmota has printed `Info1` (or, for a board
+with no Wi-Fi, 5 seconds after the `Project uart` line), and resets the board through
+USB once if it gets no answer.
+
+## Settings sent just before a restart
+
+Tasmota saves its settings a second before it restarts. What is set in that second was
+answered as done and then lost, such as a `WebPassword` sent over HTTP right after a
+`Hostname`. [patches/save-before-restart.patch](patches/save-before-restart.patch)
+saves once more at the last moment.
+
+`/cm` also takes commands without a `Referer` here (`SetOption128 1`), as gdoc2netcfg
+and similar tools send them. Set a `WebPassword`: it is what keeps others out.
 
 ## Commands
 
@@ -81,6 +99,7 @@ resets the board through USB once if it gets no answer.
 | `ConResetMode` | 1 | what [`ConReset`](../docs/reset.md) does: 1 pulls the Pi's RUN low, 5 works a Pi 5's power button, 0 nothing |
 | `ConReset 1` | | reset the Pi. Without the 1 it only says whether it would |
 | `ConStatus` | | counters and clients, as JSON |
+| `ConConfig` | | every setting above, as JSON |
 
 ## Build
 

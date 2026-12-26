@@ -25,6 +25,20 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
+#ifdef ESP_PLATFORM
+#include <lwip/api.h>
+#include <lwip/tcp.h>
+#ifdef __cplusplus
+extern "C" {                       // this one does not say so itself
+#endif
+#include <lwip/priv/sockets_priv.h>
+#ifdef __cplusplus
+}
+#endif
+#else
+#include <sys/ioctl.h>
+#include <linux/sockios.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -331,7 +345,7 @@ typedef struct {
   bool         telnet;
   uint8_t      replay;
   con_client_t c[CON_CLIENTS];
-  uint32_t     delivered;         // the furthest any client has been sent
+  uint32_t     delivered;         // the furthest any client has confirmed
   uint32_t     accepted, rejected, last_ip;
   size_t     (*room)(void *ctx);                                    // bytes tx() can take now
   void       (*tx)(void *ctx, const uint8_t *data, size_t len);     // to the UART
@@ -344,6 +358,22 @@ static inline void con_server_init(con_server_t *s, con_ring_t *ring) {
   s->ring = ring;
   s->lfd = -1;
   for (int i = 0; i < CON_CLIENTS; i++) { s->c[i].fd = -1; }
+}
+
+/* Bytes given to TCP that the other end has not confirmed. False when the connection is already gone. */
+static inline bool con_unconfirmed(int fd, uint32_t *n) {
+#ifdef ESP_PLATFORM
+  struct lwip_sock *k = lwip_socket_dbg_get_socket(fd);
+  if (!k || !k->conn) { return false; }
+  struct tcp_pcb *pcb = k->conn->pcb.tcp;
+  if (!pcb) { return false; }
+  *n = pcb->snd_lbb - pcb->lastack;
+#else
+  int v;
+  if (ioctl(fd, SIOCOUTQ, &v) < 0) { return false; }
+  *n = (uint32_t)v;
+#endif
+  return true;
 }
 
 static inline void con_client_close(con_client_t *c) {
@@ -532,10 +562,17 @@ static inline bool con_client_send(con_server_t *s, con_client_t *c) {
     int n = (int)send(c->fd, b, len, MSG_DONTWAIT | MSG_NOSIGNAL);
     if (n < 0) { return con_again(); }
     c->pos += (uint32_t)n;
-    if ((int32_t)(c->pos - s->delivered) > 0) { s->delivered = c->pos; }
     if ((size_t)n < len) { return true; }
   }
   return true;
+}
+
+/* What TCP took is not yet what the client got: when the Wi-Fi drops, it is lost with the connection.
+ * So only what has been confirmed counts, and the next client gets the rest again. */
+static inline void con_client_confirmed(con_server_t *s, const con_client_t *c) {
+  uint32_t n;
+  if (!con_unconfirmed(c->fd, &n) || n > c->pos) { return; }
+  if ((int32_t)(c->pos - n - s->delivered) > 0) { s->delivered = c->pos - n; }
 }
 
 static inline void con_server_poll(con_server_t *s) {
@@ -544,7 +581,9 @@ static inline void con_server_poll(con_server_t *s) {
   for (int i = 0; i < CON_CLIENTS; i++) {
     con_client_t *c = &s->c[i];
     if (c->fd < 0) { continue; }
-    if (!con_client_recv(s, c) || !con_client_send(s, c)) { con_client_close(c); }
+    bool ok = con_client_recv(s, c) && con_client_send(s, c);
+    con_client_confirmed(s, c);
+    if (!ok) { con_client_close(c); }
   }
 }
 
