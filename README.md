@@ -23,7 +23,7 @@ layout.
 |---|---|
 | 1. Wiring diagrams | drawn. A Pi 5 has been read through the 40-pin header; **reset, flow control and the other models aren't tested yet** |
 | 2. Console bridge | passes its tests on a PC against real conserver, rsyslog and telnet |
-| 3. Firmware for the ESP32-C3 | runs on a SuperMini: Wi-Fi, syslog, a whole Pi 5 boot, and conserver both ways. Release 0.1.2 is tested in an emulator, with dropped networks and power cuts, and **not on a board yet** |
+| 3. Firmware for the ESP32-C3 | runs on a SuperMini: Wi-Fi, syslog, a whole Pi 5 boot, and conserver both ways. Release 0.1.2 is tested in an emulator, with dropped networks and power cuts. **On a board, only its update over USB and its USB console have been tried** |
 | 4. Wiring and firmware confirmed on the bench | started with a Pi 5 |
 
 ## Wiring
@@ -152,7 +152,7 @@ or an update. [docs/reset.md](docs/reset.md) has the rest.
 | [docs/many-adapters.md](docs/many-adapters.md) | a whole site: blank board to working console, with gdoc2netcfg |
 | [firmware/](firmware/README.md) | the driver, its commands, build, flash and tests |
 | [config/example.txt](config/example.txt) | adapter settings with placeholders |
-| [scripts/prepare_boards.py](scripts/prepare_boards.py) | writes the firmware to one board after another and joins them to the Wi-Fi: [how](docs/setup.md#many-adapters) |
+| [scripts/prepare_boards.py](scripts/prepare_boards.py) | writes the firmware to one board after another and joins them to the Wi-Fi: [how](docs/many-adapters.md#step-1-with-a-script) |
 | [scripts/draw_wiring.py](scripts/draw_wiring.py) | draws the diagrams: `uv run scripts/draw_wiring.py` |
 
 ## Related
