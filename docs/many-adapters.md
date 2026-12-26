@@ -11,7 +11,20 @@ The addresses are examples: `192.0.2.10` is the console server as the adapters s
 
 1. **Sheet and secrets:** gdoc2netcfg needs its *Console Of* column, `console_host`
    and `web_secret`. Its own documentation has them.
-2. **conserver:** add the one `#include` line that reaches the generated file.
+2. **conserver:** add the one `#include` line that reaches the generated file, and have
+   conserver keep trying a console that is down:
+
+   ```
+   config * {
+       reinitcheck 1;
+   }
+   ```
+
+   This can be a block of its own beside another `config *`. conserver reads it on
+   a hangup signal, no restart needed:
+   `sudo systemctl kill -s HUP --kill-who=main conserver-server`.
+   (`systemctl reload` is refused with Ubuntu's own service file, which has no `ExecReload`.)
+   [Why this is needed](#why-reinitcheck).
 3. **Dead connections:** have the console server notice them within 90 seconds.
 
    ```
@@ -246,6 +259,43 @@ Change the site and the address in its row, join it to the other Wi-Fi over USB
 
 *Firmware Upgrade* on the adapter's web page takes `tasmota32c3-uart.bin` and keeps the
 settings. The Pi's output from those seconds is lost, unless flow control is wired.
+
+## Why reinitcheck
+
+**Without it, conserver gives up on an adapter that is away for longer than a moment.**
+Its manual says that `autoreinit`, which is on by default, retries a console every
+minute. In 8.2.7 and 8.3.0 that isn't so when a connection attempt starts and then fails,
+which is what happens when an adapter is away:
+
+1. The connection dies, and conserver tries again at once.
+2. If that attempt fails, such as with `No route to host`, conserver logs `forcing down`
+   and also forgets that it was to retry. The console stays down until it is
+   brought up by hand, or by attaching where `reinitoncc` is set, or by a reload.
+
+`reinitcheck 1` is a check of its own: once a minute, conserver tries every console that is
+down, except those with the `ondemand` option. It is one setting for the whole daemon, not
+per console.
+
+Tried with conserver 8.3.0, the first and third row also with 8.2.7, and an adapter that was gone for 80 to 100 seconds:
+
+| | when the adapter was back |
+|---|---|
+| no options | still down after 90 seconds |
+| `options reinitoncc, autoreinit` | the same |
+| `reinitcheck 1` | connected after 15 to 45 seconds, with the adapter's boot log |
+| `reinitcheck 1`, added with a reload | the same, after 22 seconds |
+
+What else it does:
+
+* **An adapter that stays away** holds conserver up for a tenth of a second and adds about 350 bytes of logs
+  per attempt: half a megabyte a day, between the daemon's log and the console's own. The
+  other consoles missed nothing meanwhile.
+* **Every console without `ondemand` is included**, not only the adapters. One that was taken down by hand,
+  with `Ctrl-E c d`, comes back within the minute. To keep a console down, take it out of the
+  configuration.
+* **A console that runs a program**, such as `ipmitool`, hardly changes: `autoreinit`
+  already starts it again at once, and if it keeps ending at once, up to five times in a row
+  each minute. One with `!autoreinit` is now started again too.
 
 ## Why the keepalive setting
 

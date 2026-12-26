@@ -44,6 +44,10 @@ board after another:
 ## 2. conserver
 
 ```
+config * {
+    reinitcheck 1;
+}
+
 console examplepi {
     master localhost;
     type host;
@@ -59,7 +63,9 @@ console examplepi {
 * **`protocol telnet`** matches the adapter's default. With `raw` on both sides
   the console works too, but conserver still sends a break as two telnet bytes,
   which reach the Pi as rubbish.
-* **`autoreinit`** has conserver reconnect after the adapter restarts.
+* **`reinitcheck 1`** has conserver try again every minute while the adapter is away.
+  `autoreinit` alone tries once and then [gives up](many-adapters.md#why-reinitcheck).
+* **`reinitoncc`** also has it try when you attach.
 * **A connection that dies silently**, because the Wi-Fi dropped or the Pi that powers
   the adapter went off, is only noticed after two hours, unless the server
   has the [keepalive setting](many-adapters.md#why-the-keepalive-setting).
