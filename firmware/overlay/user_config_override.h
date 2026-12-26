@@ -30,6 +30,9 @@
 #define DISABLE_REFERER_CHK             // SetOption128: commands over HTTP, as gdoc2netcfg sends them, without a Referer.
 #endif                                  // Set a WebPassword: without one, anyone on the network can send them.
 
+// WIFI_SCAN_AT_RESTART (SetOption56) stays off: with it, Tasmota no longer tries another access
+// point when the one in use goes away. The bridge looks for the strongest one itself.
+
 #undef  APP_DISABLE_POWERCYCLE
 #define APP_DISABLE_POWERCYCLE true     // SetOption65: seven quick power cycles would forget all settings,
                                         // and the Pi is what switches the adapter's power

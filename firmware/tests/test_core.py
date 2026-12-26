@@ -161,3 +161,58 @@ def test_empty_list_allows_nobody_and_any_allows_all(core):
     assert n == 0 and not core.lib.con_allowed(nets, n, 0x7F000001)
     nets, n = allow(core, "any")
     assert n == 1 and core.lib.con_allowed(nets, n, 0xCB007105)
+
+
+def looks(core, signal, seconds, start=0):
+    """When the adapter looks for a stronger access point. signal(t) is dBm, or None for no Wi-Fi."""
+    r = core.ffi.new("con_roam_t *")
+    return [t for t in range(seconds) for dbm in [signal(t)]
+            if core.lib.con_roam(r, dbm is not None, dbm or 0, (start + t) & 0xFFFFFFFF)]
+
+
+OVER = pytest.mark.parametrize("start", [0, 2**32 - 100], ids=["from start", "over the end of the counter"])
+
+
+@OVER
+def test_good_signal_looks_once_after_the_start(core, start):
+    assert looks(core, lambda t: None if t < 20 else -70, 86400, start) == [30]
+
+
+@OVER
+def test_weak_signal_looks_less_and_less_often(core, start):
+    minutes = [0, 5, 15, 35, 75, 115, 155]
+    assert looks(core, lambda t: -71, 160 * 60, start) == [10 + 60 * m for m in minutes]
+
+
+def test_a_signal_that_turns_weak_is_looked_at_after_half_a_minute(core):
+    assert looks(core, lambda t: -60 if t < 5000 else -80, 5400) == [10, 5030, 5330]
+
+
+def test_a_short_dip_does_not_look(core):
+    assert looks(core, lambda t: -85 if t % 60 < 30 else -60, 7200) == [10]
+
+
+@pytest.mark.parametrize("mean, noise", [(-71, 1), (-70, 2), (-74, 2), (-76, 3), (-68, 4)])
+def test_a_wavering_signal_does_not_look_more_often(core, mean, noise):
+    rng = random.Random(1)
+    assert len(looks(core, lambda t: round(rng.gauss(mean, noise)), 86400)) <= 40
+
+
+def test_two_access_points_that_each_look_better_do_not_make_it_hop(core):
+    """After every look a second without Wi-Fi, and still weak on the other one."""
+    r, at, gone = core.ffi.new("con_roam_t *"), [], -1
+    for t in range(86400):
+        if core.lib.con_roam(r, t != gone, -80, t):
+            at.append(t)
+            gone = t + 3
+    assert len(at) <= 40
+
+
+def test_only_a_good_while_starts_the_waiting_over(core):
+    weak_again = lambda good: [t for t in looks(core, lambda t: -80 if t < 9000 or t >= 9000 + good else -60, 12600) if t >= 9000]
+    assert weak_again(300) == [9330, 11730]
+    assert weak_again(601) == [9000 + 601 + 30, 9000 + 601 + 330, 9000 + 601 + 930, 9000 + 601 + 2130]
+
+
+def test_nothing_without_wifi(core):
+    assert looks(core, lambda t: None, 7200) == []
