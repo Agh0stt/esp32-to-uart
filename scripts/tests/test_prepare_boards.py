@@ -786,6 +786,18 @@ def test_main_finishes_cleanly_on_ctrl_c_while_waiting_for_a_board(monkeypatch, 
     assert "Finished." in capsys.readouterr().out
 
 
+def test_main_finishes_cleanly_on_ctrl_c_before_the_first_board(monkeypatch, tmp_path, capsys):
+    def load_images(folder):
+        raise KeyboardInterrupt
+
+    site = site_file(tmp_path, "ssid = example-net\nloghost = 192.0.2.10\n")
+    monkeypatch.setattr(sys, "argv", ["prepare_boards.py", str(site)])
+    monkeypatch.setattr(pb, "load_images", load_images)
+    assert pb.main() == 0   # and no UnboundLocalError
+    printed = capsys.readouterr()
+    assert "Finished." in printed.out and printed.err == ""
+
+
 def test_the_list_of_boards_must_be_ignored_by_git(tmp_path):
     pb.check_ignored(tmp_path / "site.boards.tsv")               # outside the repository
     pb.check_ignored(pb.REPO / "config" / "site.boards.tsv")     # config/* is ignored

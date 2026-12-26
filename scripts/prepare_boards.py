@@ -868,6 +868,7 @@ def main() -> int:
                         help=f"a folder with the release {RELEASE} images, instead of fetching the branch")
     parser.add_argument("--verbose", action="store_true", help="show what the board prints (never the password)")
     args = parser.parse_args()
+    busy = False  # read by the Ctrl-C branch below, also when that comes before the first board
     try:
         site = read_site(args.site)
         listing = args.site.with_suffix(".boards.tsv")
