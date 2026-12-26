@@ -60,14 +60,15 @@ def test_site_file_takes_a_name_with_braces(tmp_path):
     assert pb.read_site(site_file(tmp_path, "ssid = example{net\nloghost = 192.0.2.10\n"))["ssid"] == "example{net"
 
 
-@pytest.mark.parametrize("name", ["my password", "Password1", "guest-WiFiTest", "thepassword"])
+@pytest.mark.parametrize("name", ["my password", "Password1", "guest-WiFiTest", "thepassword", "guest password 2",
+                                  "password's net", "wifitest/5G", "password=1"])
 def test_site_file_refuses_a_name_the_firmware_would_hide(tmp_path, name):
-    with pytest.raises(pb.Stop, match="line 1: a Wi-Fi name that ends in"):
+    with pytest.raises(pb.Stop, match="line 1: a Wi-Fi name with the word"):
         pb.read_site(site_file(tmp_path, f"ssid = {name}\nloghost = 192.0.2.10\n"))
 
 
-@pytest.mark.parametrize("name", ["password-less", "wifitests", "example"])
-def test_site_file_takes_a_name_with_those_words_elsewhere(tmp_path, name):
+@pytest.mark.parametrize("name", ["password-less", "wifitests", "password.5G", "example"])
+def test_site_file_takes_a_name_the_firmware_shows(tmp_path, name):
     assert pb.read_site(site_file(tmp_path, f"ssid = {name}\nloghost = 192.0.2.10\n"))["ssid"] == name
 
 

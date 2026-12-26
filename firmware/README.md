@@ -114,8 +114,8 @@ Pi is printing at that moment ([flash writes](#test)).
 An access point with the same name that lets the board on but gives it no address, or
 refuses it, can still win by its signal: nothing here remembers that it was no use.
 
-`SetOption57 0` turns all of this off, and
-Tasmota's own 44 minutes with it. An access point chosen by hand (`BSSId`) is left alone.
+`SetOption57 0` turns off all this looking, and Tasmota's own every 44 minutes with it.
+An access point chosen by hand (`BSSId`) is left alone.
 
 **Leave `SetOption56` off.** It makes Tasmota look before it connects, but then, going by
 its source, a board whose access point goes away may not change to another one in reach. It

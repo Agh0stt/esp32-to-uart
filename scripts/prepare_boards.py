@@ -123,9 +123,9 @@ def read_site(path: pathlib.Path) -> dict[str, str]:
         key, value = key.strip().lower(), value.strip()
         if not eq or key not in ("ssid", "loghost", "logport", "nm-connection") or not value:
             raise Stop(f"{path}, line {number}: expected ssid, loghost, logport or nm-connection, then = and a value")
-        if key == "ssid" and re.search(r"(password|wifitest)\d*$", value, re.IGNORECASE):
+        if key == "ssid" and re.search(r"(password|wifitest)\d*(?=$|[ ='/])", value, re.IGNORECASE):
             # The firmware leaves what follows these words out of its log and its answers.
-            raise Stop(f"{path}, line {number}: a Wi-Fi name that ends in 'password' or 'wifitest' can't be read "
+            raise Stop(f"{path}, line {number}: a Wi-Fi name with the word 'password' or 'wifitest' in it can't be read "
                        "back from the board, so this script can't check it. Join that network by hand.")
         site[key] = value
     for key in ("ssid", "loghost"):
