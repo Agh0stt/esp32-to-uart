@@ -93,6 +93,24 @@ Ctrl-C while it waits for a board ends it. Ctrl-C in the middle of a board ends 
 status 2, and that board has to be done again. If that was during a write, the board
 may not start until it has been.
 
+Run again, the script may refuse that board: a write that stopped before an image's
+first bytes were in place leaves a flash it doesn't recognise, and it writes nothing
+to one. Then write it by hand with esptool, with the images of the same release:
+
+* a board that was being updated and has settings to keep: the two images that leave
+  the settings where they are, the recovery image and the firmware.
+
+  ```
+  uvx esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x10000 tasmota32c3-safeboot.bin 0xe0000 tasmota32c3-uart.bin
+  ```
+
+* a new or empty board: the full image, `tasmota32c3-uart.factory.bin` at 0, as in
+  [firmware/README.md](../firmware/README.md#write-it-to-a-supermini). It **clears
+  the settings**.
+
+An interrupted write has only been tried in the unit tests, against a made-up chip,
+and the by-hand repair after one has not been tried on a board.
+
 The list is written beside the site file. Keep the site file in `config/`, or
 outside this repository: the script stops if git would not ignore the list.
 

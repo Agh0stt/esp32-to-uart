@@ -86,9 +86,13 @@ WITHHELD = "(a line that could have the password in it was left out)"
 # the last line Tasmota's setup() logs: "Project uart - <device name> Version 16.1.0(uart)-..."
 BANNER = re.compile(r"\bProject \S+ - .* Version ")
 RESTARTED = "(the board restarted)"  # the chip's own first line, which no setting can turn off
+# Which images to write by hand, with esptool, to a board this script won't write to.
+BY_HAND = (f"A board that had this firmware and has settings to keep, as when an update was interrupted: "
+           f"{SAFEBOOT} at 0x10000 and {APP} at 0xe0000, which leave the settings where they are. "
+           f"A new or empty board: {FACTORY} at 0, as firmware/README.md says; that one clears the settings.")
 INTERRUPTED_WRITE = ("Interrupted while the firmware was being written. This board is NOT finished and may not "
                      "start: do it again, with --mac if it is in the site's list already. If the script then "
-                     "doesn't recognise what is on it, write the factory image by hand, as firmware/README.md says.")
+                     "doesn't recognise what is on it, write it by hand. " + BY_HAND)
 # every place Tasmota can send its log to, other than USB
 LOGS = ("SysLog", "WebLog", "MqttLog", "FileLog")
 
@@ -246,8 +250,7 @@ def plan(kind: str, low: bytes) -> list[str]:
     if kind in OURS:
         return [SAFEBOOT, APP]  # these two leave the settings where they are
     raise Stop("This board holds something this script doesn't recognise. Nothing was written to it. "
-               "If it is meant to become a console adapter, write the factory image by hand, "
-               "as firmware/README.md says.")
+               "If it is meant to become a console adapter, write it by hand. " + BY_HAND)
 
 
 def open_chip(port: str):
