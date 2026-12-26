@@ -4,13 +4,14 @@ that isn't reading hold the firmware up.
 From mithro/Tasmota, branch esp32-to-gps: commits 4e5c0ac, b7681ad, d26f9ac,
 d7a61d1, 26c5ee6 and 656b917 (its pull requests 3 and 4), put on Tasmota 16.1.0.
 Tested there on three ESP32-C3 boards: esp32-to-gps, firmware/docs/HWTEST-RESULTS.md,
-"USB console faults". SPDX-License-Identifier: GPL-3.0-only, as Tasmota.
+"USB console faults". Emptying the receive side was added here.
+SPDX-License-Identifier: GPL-3.0-only, as Tasmota.
 
 diff --git a/tasmota/tasmota.ino b/tasmota/tasmota.ino
 index 1968712..ea7353d 100644
 --- a/tasmota/tasmota.ino
 +++ b/tasmota/tasmota.ino
-@@ -529,8 +529,38 @@ void setup(void) {
+@@ -529,8 +529,46 @@ void setup(void) {
      is_connected_to_USB = false;
    }
  
@@ -45,6 +46,14 @@ index 1968712..ea7353d 100644
 +    // queue, so a Status 0 typed at the console lost most of its reply.
 +    // TasConsoleInput() skips flush() on this console for the same reason.
 +    HWCDCSerial.setTxTimeoutMs(1);
++    // Empty the receive side. A packet that came in before begin() just now has had
++    // its interrupt cleared, so nothing would ever read it, and with the FIFO full the
++    // host cannot send another: the console prints but takes no commands. A software
++    // restart keeps the FIFO, so it would not help either.
++    uint8_t early[64];
++    for (uint32_t i = 0; i < 16 && usb_serial_jtag_ll_rxfifo_data_available(); i++) {
++      usb_serial_jtag_ll_read_rxfifo(early, sizeof(early));
++    }
 +#endif  // ARDUINO_USB_MODE && SOC_USB_SERIAL_JTAG_SUPPORTED
  #if !ARDUINO_USB_MODE
      USB.begin();                 // This needs a serial console with DTR/DSR support

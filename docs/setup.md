@@ -2,7 +2,7 @@
 
 The addresses here are examples from the ranges reserved for documentation.
 `192.0.2.10` stands for the machine running conserver and rsyslog, `192.0.2.50`
-for the adapter.
+for the adapter. For a whole site, see [many-adapters.md](many-adapters.md).
 
 ## 1. The adapter
 
@@ -53,6 +53,9 @@ console examplepi {
   the console works too, but conserver still sends a break as two telnet bytes,
   which reach the Pi as rubbish.
 * **`autoreinit`** has conserver reconnect after the adapter restarts.
+* **A connection that dies silently**, because the Wi-Fi dropped or the Pi that powers
+  the adapter went off, is only noticed after two hours, unless the server
+  has the [keepalive setting](many-adapters.md#why-the-keepalive-setting).
 * What the Pi printed while conserver was away arrives when it reconnects, once.
   Another client that connects first takes that backlog instead. `ConReplay 2`
   sends every new connection the whole buffer.

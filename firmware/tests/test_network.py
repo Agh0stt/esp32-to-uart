@@ -2,13 +2,16 @@
 
 SPDX-License-Identifier: Apache-2.0
 """
+import fcntl
 import getpass
 import os
 import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
+import termios
 import time
 
 import pytest
@@ -38,6 +41,23 @@ def test_boot_log_from_before_the_connection_is_replayed_once(adapter):
     time.sleep(0.1)
     with a.connect() as c:
         assert read_until(c, b"listens\r\n") == b"while nobody listens\r\n"
+
+
+def test_what_a_lost_connection_did_not_confirm_is_sent_again(adapter):
+    text = BOOT * 40 + b"the end"                         # more than fits in the client's buffer
+    a = adapter(ring=1 << 21)
+    c = socket.socket()
+    c.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+    c.connect(("127.0.0.1", a.port))
+    a.pi_sends(text)
+    time.sleep(0.5)
+    had = struct.unpack("i", fcntl.ioctl(c, termios.FIONREAD, b"\0" * 4))[0]
+    assert 0 < had < len(text) // 4
+    c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    c.close()                                                     # gone at once, as when the Wi-Fi drops
+    with a.connect() as c:
+        rest = read_until(c, b"the end")
+    assert text.endswith(rest) and len(text) - had <= len(rest) < len(text) - had + 6000
 
 
 def test_replay_can_be_off_or_everything(adapter):

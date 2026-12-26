@@ -23,7 +23,7 @@ layout.
 |---|---|
 | 1. Wiring diagrams | drawn. A Pi 5 has been read through the 40-pin header; **reset, flow control and the other models aren't tested yet** |
 | 2. Console bridge | passes its tests on a PC against real conserver, rsyslog and telnet |
-| 3. Firmware for the ESP32-C3 | runs on a SuperMini: Wi-Fi, syslog, and a whole Pi 5 boot, from the kernel's first line to the login prompt. **Typing to a Pi, conserver on the board and a reset aren't tested yet** |
+| 3. Firmware for the ESP32-C3 | runs on a SuperMini: Wi-Fi, syslog, a whole Pi 5 boot, and conserver both ways. Release 0.1.2 is tested in an emulator, with dropped networks and power cuts, and **not on a board yet** |
 | 4. Wiring and firmware confirmed on the bench | started with a Pi 5 |
 
 ## Wiring
@@ -149,6 +149,7 @@ or an update. [docs/reset.md](docs/reset.md) has the rest.
 | [docs/flow-control.md](docs/flow-control.md) | RTS and CTS: the Pi's settings, and what they do at boot |
 | [docs/raspberry-pi.md](docs/raspberry-pi.md) | `config.txt`, `cmdline.txt` and bootloader settings per model |
 | [docs/setup.md](docs/setup.md) | setting up the adapter, conserver and rsyslog |
+| [docs/many-adapters.md](docs/many-adapters.md) | a whole site: blank board to working console, with gdoc2netcfg |
 | [firmware/](firmware/README.md) | the driver, its commands, build, flash and tests |
 | [config/example.txt](config/example.txt) | adapter settings with placeholders |
 | [scripts/draw_wiring.py](scripts/draw_wiring.py) | draws the diagrams: `uv run scripts/draw_wiring.py` |
