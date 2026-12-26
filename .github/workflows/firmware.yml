@@ -24,6 +24,12 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           uv run --no-project --with pytest --with cffi --with setuptools pytest firmware/tests -v
+      - name: Show what AppArmor refused, if the tests failed
+        if: failure()
+        run: |
+          sudo aa-status | grep -i rsyslog || true
+          sudo dmesg | grep -i 'apparmor="DENIED"' | tail -n 20 || true
+          sudo journalctl --no-pager -t audit -t kernel | grep -i 'apparmor="DENIED"' | tail -n 20 || true
 
   build:
     name: Build tasmota32c3-uart
