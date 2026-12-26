@@ -35,6 +35,8 @@ def test_site_file_defaults(tmp_path):
     "ssid = example-net\nloghost = 192.0.2.10\npassword = x\n",  # passwords don't go in files
     'ssid = say "hi"\nloghost = 192.0.2.10\n',               # would break the board's JSON answer
     "ssid = " + "x" * 33 + "\nloghost = 192.0.2.10\n",
+    "ssid = example-net\nloghost = 1\n",                     # to Tasmota: the default host
+    "ssid = example-net\nloghost = 192.0.2.10\nlogport = 1\n",  # to Tasmota: the default port
 ])
 def test_site_file_refuses(tmp_path, text):
     with pytest.raises(pb.Stop):

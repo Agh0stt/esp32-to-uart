@@ -114,10 +114,12 @@ def read_site(path: pathlib.Path) -> dict[str, str]:
     for key in ("ssid", "loghost"):
         if key not in site:
             raise Stop(f"{path}: no {key}")
-    if not re.fullmatch(r"[A-Za-z0-9.:-]+", site["loghost"]):
+    # A single character is no host, and to Tasmota `LogHost 1` means "the default".
+    if not re.fullmatch(r"[A-Za-z0-9.:-]{2,}", site["loghost"]):
         raise Stop(f"{path}: loghost is not a host name or an address")
-    if not site["logport"].isdigit() or not 0 < int(site["logport"]) < 65536:
-        raise Stop(f"{path}: logport is not a port number")
+    # Tasmota takes `LogPort 1` as "the default", 514.
+    if not site["logport"].isdigit() or not 1 < int(site["logport"]) < 65536:
+        raise Stop(f"{path}: logport is not a port number from 2 to 65535")
     if (not sendable(site["ssid"]) or len(site["ssid"]) > 32 or set(site["ssid"]) & set('"\\')
             or site["ssid"] in ("0", "1", "?")):  # to Tasmota those three mean: none, the default, tell me
         raise Stop(f"{path}: the ssid can't be sent as one command: it has a ; a quote, a backslash "
