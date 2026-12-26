@@ -158,6 +158,46 @@ def test_release_written_is_one_it_recognises():
     assert {pb.IMAGES[pb.FACTORY][0], pb.IMAGES[pb.SAFEBOOT][0], pb.IMAGES[pb.APP][0]} == {0, 0x10000, 0xE0000}
 
 
+def test_the_tables_of_releases_agree():
+    hashes = [value for pair in pb.OURS.values() for value in pair] + [want for _, want in pb.IMAGES.values()]
+    assert all(pb.re.fullmatch(r"[0-9a-f]{64}", value) for value in hashes)
+    assert len(set(hashes)) == len(hashes)                 # nothing pasted twice
+    assert list(pb.OURS) == sorted(pb.OURS, key=lambda release: tuple(map(int, release.split("."))))
+    assert pb.RELEASE == list(pb.OURS)[-1]                 # it writes the newest one it knows
+    assert set(pb.UNNUMBERED) < set(pb.OURS) and pb.RELEASE not in pb.UNNUMBERED
+
+
+def test_every_older_release_is_updated_with_the_two_images_that_keep_the_settings():
+    older = [release for release in pb.OURS if release != pb.RELEASE]
+    assert older == ["0.1.0", "0.1.1", "0.1.2"]
+    for release in older:
+        assert pb.plan(release, b"whatever recovery image") == [pb.SAFEBOOT, pb.APP]
+        assert "release " + release in pb.describe(release)
+    # the release it writes, with an older recovery image, as after an update over Wi-Fi
+    assert pb.plan(pb.RELEASE, b"an older recovery image") == [pb.SAFEBOOT, pb.APP]
+
+
+@pytest.mark.parametrize("version, release", [
+    ("16.1.0(uart)", ""),                    # up to 0.1.2
+    ("16.1.0(uart-0.1.3)", "0.1.3"),
+    ("16.1.0(uart-0.2.10)", "0.2.10"),       # one this script doesn't know yet is still this firmware
+    ("16.1.0(tasmota32)", None),
+    ("16.1.0(uart-0.1.3)-safeboot", None),
+    ("16.1.0(uart-)", None),
+    ("16.1.0(uart-0.1)", None),
+    ("16.1.0(uartx)", None),
+    ("16.1.0(gps-0.1.3)", None),
+    ("", None),
+])
+def test_which_release_a_version_names(version, release):
+    assert pb.release_of(version) == release
+
+
+def test_what_each_release_answers():
+    assert [pb.answers_as(release) for release in pb.OURS] == ["(uart)", "(uart)", "(uart)", "(uart-0.1.3)"]
+    assert pb.answers_as(pb.RELEASE) == "(uart-0.1.3)"
+
+
 def test_reply():
     line = '09:22:02.383 23:52:01.254 RSL: RESULT = {"Timezone":"+00:00"}'
     assert pb.reply(line, "timezone") == "+00:00"
@@ -377,6 +417,55 @@ def board(monkeypatch):
 
 
 SITE = {"ssid": "example-net", "loghost": "192.0.2.10", "logport": "514", "nm-connection": "example-net"}
+
+
+def test_after_a_write_the_board_must_answer_as_the_release_written(board):
+    assert pb.RELEASE == "0.1.3"
+    have = pb.configure("/dev/a", dict(SITE, ssid="old-net"), False, True, lambda line: None)
+    assert have["version"] == "16.1.0(uart-0.1.3)"
+    for version in ("16.1.0(uart)", "16.1.0(uart-0.1.2)", "16.1.0(uart-0.1.4)"):
+        FakeBoard.settings["StatusFWR"] = {"Version": version}
+        FakeBoard.sent.clear()
+        with pytest.raises(pb.Stop, match="its flash holds release 0.1.3, which answers .uart-0.1.3."):
+            pb.configure("/dev/a", SITE, False, False, lambda line: None)
+        assert FakeBoard.sent == ["Status 2"]  # nothing was set, and no password sent
+
+
+def test_a_dry_run_on_an_older_release_takes_the_version_without_a_number(board):
+    FakeBoard.settings["StatusFWR"] = {"Version": "16.1.0(uart)"}
+    for release in ("0.1.0", "0.1.1", "0.1.2"):
+        have = pb.configure("/dev/a", dict(SITE, ssid="old-net"), False, True, lambda line: None, release)
+        assert have["version"] == "16.1.0(uart)"
+    FakeBoard.settings["StatusFWR"] = {"Version": "16.1.0(uart-0.1.3)"}
+    with pytest.raises(pb.Stop, match="its flash holds release 0.1.2, which answers .uart."):
+        pb.configure("/dev/a", SITE, False, True, lambda line: None, "0.1.2")
+
+
+def test_another_firmware_is_refused(board):
+    for version in ("16.1.0(tasmota32)", "16.1.0(uart-0.1.3)-safeboot", ""):
+        FakeBoard.settings["StatusFWR"] = {"Version": version}
+        FakeBoard.sent.clear()
+        with pytest.raises(pb.Stop, match="isn't this firmware"):
+            pb.configure("/dev/a", SITE, False, False, lambda line: None)
+        assert FakeBoard.sent == ["Status 2"]
+
+
+def test_prepare_tells_configure_which_release_the_flash_holds(monkeypatch, tmp_path):
+    import types
+    asked = []
+
+    def configure(port, site, rejoin, dry_run, log, release=None):
+        asked.append((dry_run, release))
+        return {"mac": MAC_A, "conallow": "none", "hostname": "uart-00000A-0010", "ip": "192.0.2.50"}
+
+    monkeypatch.setattr(pb, "configure", configure)
+    monkeypatch.setattr(pb, "wait_for", lambda port, seconds: None)
+    for dry_run in (True, False):
+        # an older board: a dry run leaves it as it is, a real run has written the new release
+        monkeypatch.setattr(pb, "flash", lambda port, mac, images, dry: ("0.1.2", [pb.SAFEBOOT, pb.APP]))
+        args = types.SimpleNamespace(dry_run=dry_run, verbose=False, rejoin=False)
+        pb.prepare(MAC_A, "/dev/a", SITE, {}, args, tmp_path / "site.boards.tsv")
+    assert asked == [(True, "0.1.2"), (False, pb.RELEASE)]
 
 
 def password_sent():
