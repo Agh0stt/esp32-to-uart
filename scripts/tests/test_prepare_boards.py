@@ -60,6 +60,18 @@ def test_site_file_takes_a_name_with_braces(tmp_path):
     assert pb.read_site(site_file(tmp_path, "ssid = example{net\nloghost = 192.0.2.10\n"))["ssid"] == "example{net"
 
 
+@pytest.mark.parametrize("name", ["my password", "Password1", "guest-WiFiTest", "thepassword", "guest password 2",
+                                  "password's net", "wifitest/5G", "password=1"])
+def test_site_file_refuses_a_name_the_firmware_would_hide(tmp_path, name):
+    with pytest.raises(pb.Stop, match="line 1: a Wi-Fi name with the word"):
+        pb.read_site(site_file(tmp_path, f"ssid = {name}\nloghost = 192.0.2.10\n"))
+
+
+@pytest.mark.parametrize("name", ["password-less", "wifitests", "password.5G", "example"])
+def test_site_file_takes_a_name_the_firmware_shows(tmp_path, name):
+    assert pb.read_site(site_file(tmp_path, f"ssid = {name}\nloghost = 192.0.2.10\n"))["ssid"] == name
+
+
 def test_console_sends_no_backlog():
     con = pb.Console("/nonexistent/port", lambda line: None)
     for line in ("Backlog0 SSID1 example{net; Password3 x", "backlog WebLog 2", " Backlog2 x"):
@@ -852,8 +864,8 @@ def test_ctrl_c_during_a_write_is_not_a_clean_finish_and_the_next_run_repairs_it
 def test_the_by_hand_step_names_the_images_that_keep_the_settings():
     message = pb.INTERRUPTED_WRITE
     assert f"{pb.SAFEBOOT} at 0x10000 and {pb.APP} at 0xe0000" in message
-    assert f"{pb.FACTORY} at 0" in message and "clears the settings" in message
-    with pytest.raises(pb.Stop, match="Nothing was written.*at 0x10000 and .* at 0xe0000.*clears the settings"):
+    assert f"{pb.FACTORY} at 0" in message and "may clear the settings" in message
+    with pytest.raises(pb.Stop, match="Nothing was written.*at 0x10000 and .* at 0xe0000.*may clear the settings"):
         pb.plan("unknown", b"")
 
 

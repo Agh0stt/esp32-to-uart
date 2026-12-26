@@ -119,8 +119,8 @@ to one. Then write it by hand with esptool, with the images of the same release:
   ```
 
 * a new or empty board: the full image, `tasmota32c3-uart.factory.bin` at 0, as in
-  [firmware/README.md](../firmware/README.md#write-it-to-a-supermini). It **clears
-  the settings**.
+  [firmware/README.md](../firmware/README.md#write-it-to-a-supermini). It **may
+  clear the settings**.
 
 An interrupted write has only been tried in the unit tests, against a made-up chip,
 and the by-hand repair after one has not been tried on a board.
@@ -131,6 +131,8 @@ outside this repository: the script stops if git would not ignore the list.
 * **The site file** has the Wi-Fi name and the syslog server, and never the password.
   * The name: 1 to 32 printable ASCII characters, with no `;`, `"` or `\`, no space
     at either end, and not just `0`, `1` or `?`, which Tasmota takes as shortcuts.
+    Nor with the word `password` or `wifitest` in it, at the end or before a space, `=`, `'` or
+    `/`: the firmware hides what follows, so the script couldn't check the name.
   * The syslog server: a name or an address of 2 to 64 letters, digits, `.`, `:` and
     `-`, and a port from 2 to 65535. Tasmota takes a host or a port of `1` as "the
     default".
