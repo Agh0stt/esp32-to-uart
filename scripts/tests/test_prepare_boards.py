@@ -228,7 +228,7 @@ def boot_console(tmp_path, text):
 
 
 BOOT = (b"ESP-ROM:esp32c3-api1-20210207\r\n"
-        b"00:00:00.100 Project tasmota - Tasmota Version 16.1.0(uart)-3_3_0(2026-12-01T00:00:00)\r\n")
+        b"00:00:00.100 Project tasmota - Tasmota Version 16.1.0(uart-0.1.3)-3_3_0(2026-12-01T00:00:00)\r\n")
 
 
 def test_settle_stops_at_info1(tmp_path):
@@ -287,7 +287,7 @@ def test_a_board_just_plugged_in_runs_11_seconds_before_its_first_restart(tmp_pa
 
 SECRET = "correct horse battery"
 STARTING = ["ESP-ROM:esp32c3-api1-20210207",
-            "00:00:00.100 Project tasmota - Tasmota Version 16.1.0(uart)-3_3_0(2026-12-01T00:00:00)",
+            "00:00:00.100 Project tasmota - Tasmota Version 16.1.0(uart-0.1.3)-3_3_0(2026-12-01T00:00:00)",
             'RSL: INFO1 = {"Info1":{}}']
 
 
@@ -356,7 +356,7 @@ class FakeBoard(pb.Console):
 @pytest.fixture
 def board(monkeypatch):
     FakeBoard.settings = {
-        "StatusFWR": {"Version": "16.1.0(uart)"},
+        "StatusFWR": {"Version": f"16.1.0(uart-{pb.RELEASE})"},
         "StatusNET": {"Hostname": "uart-00000A-0010", "IPAddress": "192.0.2.50", "Mac": MAC_A},
         "SSId1": "old-net", "LogHost": "", "LogPort": "514", "ConAllow": "none",
         "SysLog": "0", "WebLog": "2", "MqttLog": "3",   # and no FileLog, as on a build without it

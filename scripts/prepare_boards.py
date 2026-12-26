@@ -48,13 +48,13 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 # --- the firmware this writes ------------------------------------------------
 # The images are on the branch firmware-<RELEASE> of this repository.
-RELEASE = "0.1.2"
+RELEASE = "0.1.3"
 FACTORY, SAFEBOOT, APP = "tasmota32c3-uart.factory.bin", "tasmota32c3-safeboot.bin", "tasmota32c3-uart.bin"
 # file: (where it goes in the flash, SHA-256 of the file)
 IMAGES = {
-    FACTORY: (0x0, "7e857aa8d8e43f2ec5d11e5ff6aac29bac11b34b2d2cb9b0dc36afec96ecd444"),
-    SAFEBOOT: (0x10000, "51719a1a9dc2e833182967d86c7afd96818a1742485543b96bc055d7c40c8f0b"),
-    APP: (0xE0000, "267a735caa718cbf3a31114c6fc52d3e7c07a18c8793cb7a7e6142c2db0efbcc"),
+    FACTORY: (0x0, "11f3d5f3817a000c52c0f292fdb60c41b2c4c487a3d0688749d4ffacdcec72ba"),
+    SAFEBOOT: (0x10000, "cc67441e92276a49bf5f6cf6e38db8a18224f2b64041d1b610ea0eed2245150f"),
+    APP: (0xE0000, "cd7f55e54b9ca8339c519fac3a8bfdb3e499008bcb48d18f1df1ab865c0b0b36"),
 }
 
 # --- how a flash is recognised -----------------------------------------------
@@ -72,7 +72,13 @@ OURS = {
               "c0dd9f8a0d0cad9a59abdcf3d651857c10a676c35b5a8e30d4fedc7e5118b3aa"),
     "0.1.2": ("22f4ac5a6e81690559b48f9e40d2e4aef1a5e7f11b5615ce8db54fb86063f2fe",
               "b25e0e1610e397bcec4126c29e57661e2a59903b57bf790a5002a83f07685629"),
+    "0.1.3": ("2452099738ecfaed10c892366cb33363e29116d38e317ec31e2c3542d48d3037",
+              "e41af8be3400fbd71302dfc4036c2c266215e17f913e54abdd9154f12a81d6c7"),
 }
+# What `Status 2` answers as its Version ends with: "(uart)" on these releases, and
+# "(uart-<release>)" on every one since.
+UNNUMBERED = ("0.1.0", "0.1.1", "0.1.2")
+VERSION = re.compile(r"\(uart(?:-(\d+\.\d+\.\d+))?\)$")
 # What a SuperMini comes with: (partition table, application at 0x10000).
 AS_SOLD = {
     # Arduino sketch built 2023-02-08 with ESP-IDF v4.4.4, seen on two boards
@@ -83,7 +89,7 @@ AS_SOLD = {
 BY_ID = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00"
 MAC_RE = re.compile(r"((?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2})")
 WITHHELD = "(a line that could have the password in it was left out)"
-# the last line Tasmota's setup() logs: "Project uart - <device name> Version 16.1.0(uart)-..."
+# the last line Tasmota's setup() logs: "Project uart - <device name> Version 16.1.0(uart-0.1.3)-..."
 BANNER = re.compile(r"\bProject \S+ - .* Version ")
 RESTARTED = "(the board restarted)"  # the chip's own first line, which no setting can turn off
 # Which images to write by hand, with esptool, to a board this script won't write to.
@@ -236,6 +242,18 @@ def classify(table: bytes, low: bytes, high: bytes) -> str:
             if prints[2] == app and any(prints[1] == boot for boot, _ in OURS.values()):
                 return release
     return "unknown"
+
+
+def release_of(version: str) -> str | None:
+    """The release a `Status 2` Version names, "" if it is this firmware from before it
+    named one, None if it isn't this firmware."""
+    found = VERSION.search(version)
+    return (found.group(1) or "") if found else None
+
+
+def answers_as(release: str) -> str:
+    """What the Version of that release ends with."""
+    return "(uart)" if release in UNNUMBERED else f"(uart-{release})"
 
 
 def plan(kind: str, low: bytes) -> list[str]:
@@ -768,13 +786,23 @@ def set_ssid(con: Console, ssid: str) -> None:
     awake(con)
 
 
-def configure(port: str, site: dict[str, str], rejoin: bool, dry_run: bool, log) -> dict[str, str]:
-    """Join the Wi-Fi and point syslog at the site's server, changing only what differs."""
+def configure(port: str, site: dict[str, str], rejoin: bool, dry_run: bool, log,
+              release: str | None = None) -> dict[str, str]:
+    """Join the Wi-Fi and point syslog at the site's server, changing only what differs.
+
+    `release` is what the flash holds: the one this script writes, unless it wrote nothing.
+    The firmware that answers has to be that one, as far as its Version tells.
+    """
+    release = RELEASE if release is None else release
     con = Console(port, log)
     try:
         version = awake(con)  # it has just been restarted
-        if not version.endswith("(uart)"):
+        if release_of(version) is None:
             raise Stop(f"The board answers as Tasmota {version!r}, which isn't this firmware.")
+        if not version.endswith(answers_as(release)):
+            raise Stop(f"The board answers as Tasmota {version!r}, but its flash holds release {release}, "
+                       f"which answers {answers_as(release)}. It may have started its recovery image, "
+                       "or another firmware than the one that was read.")
         have = read_settings(con)
         need_wifi = rejoin or have["ssid"] != site["ssid"]
         need_log = (have["loghost"], have["logport"], have["syslog"]) != (site["loghost"], site["logport"], "2")
@@ -844,7 +872,8 @@ def prepare(mac: str, port: str, site: dict[str, str], images: dict[str, bytes],
         print("Wrote and checked: " + (", ".join(written) if written else "nothing, it is up to date"), flush=True)
     wait_for(port, 30)
     show = print if args.verbose else (lambda line: None)
-    have = configure(port, site, args.rejoin, args.dry_run, show)
+    # after a write the board has to answer as the release written; a dry run wrote nothing
+    have = configure(port, site, args.rejoin, args.dry_run, show, kind if args.dry_run else RELEASE)
     if have["mac"] and have["mac"] != mac:
         raise Stop("The board reports another MAC than its USB name has.")
     if have["conallow"].lower() != "none":
