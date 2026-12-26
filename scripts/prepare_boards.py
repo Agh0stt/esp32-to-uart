@@ -231,6 +231,42 @@ def plan(kind: str, low: bytes) -> list[str]:
                "as firmware/README.md says.")
 
 
+def open_chip(port: str):
+    """esptool's connection to the chip's loader. The port is closed again if that fails."""
+    import serial
+    from esptool.cmds import detect_chip
+
+    # detect_chip opens a port it is given by name, and leaves it open when it raises
+    link = serial.serial_for_url(port, exclusive=True, do_not_open=True)
+    link.open()
+    try:
+        return detect_chip(link)
+    except BaseException:
+        link.close()
+        raise
+
+
+def flash_size(esp) -> int:
+    """The size of the flash in bytes, from esptool's own table of the codes that chips answer with."""
+    from esptool.cmds import detect_flash_size
+    from esptool.util import flash_size_bytes
+
+    name = detect_flash_size(esp)  # such as "4MB", or None for a code it doesn't know
+    if name is None:
+        raise Stop(f"esptool doesn't know the size of this flash chip (its ID is {esp.flash_id():#08x}). "
+                   "Nothing was written to it.")
+    return flash_size_bytes(name)
+
+
+def blank_md5(size: int) -> str:
+    """The MD5 of `size` bytes of 0xFF, without holding them all at once."""
+    md5, block = hashlib.md5(), b"\xff" * 65536
+    for _ in range(size // len(block)):
+        md5.update(block)
+    md5.update(block[:size % len(block)])
+    return md5.hexdigest()
+
+
 def load_images(folder: pathlib.Path | None) -> dict[str, bytes]:
     """The three image files, checked against the SHA-256 this script was written for."""
     if folder is None:
@@ -254,9 +290,9 @@ def load_images(folder: pathlib.Path | None) -> dict[str, bytes]:
 
 def flash(port: str, mac: str, images: dict[str, bytes], dry_run: bool) -> tuple[str, list[str]]:
     """Look at the board's flash and write what it needs. Returns what was there and what was written."""
-    from esptool.cmds import attach_flash, detect_chip, erase_flash, read_flash, reset_chip, run_stub, write_flash
+    from esptool.cmds import attach_flash, erase_flash, read_flash, reset_chip, run_stub, write_flash
 
-    esp = detect_chip(port)
+    esp = open_chip(port)
     try:
         if esp.CHIP_NAME != "ESP32-C3":
             raise Stop(f"This is an {esp.CHIP_NAME}, not an ESP32-C3. Nothing was written to it.")
@@ -265,15 +301,14 @@ def flash(port: str, mac: str, images: dict[str, bytes], dry_run: bool) -> tuple
             raise Stop("The chip's MAC isn't the one in its USB name. Nothing was written to it.")
         esp = run_stub(esp)
         attach_flash(esp)
-        size_code = (esp.flash_id() >> 16) & 0xFF
-        if size_code < 0x16:
+        size = flash_size(esp)
+        if size < 4 * 1024 * 1024:
             raise Stop("This board has less than 4 MB of flash. Nothing was written to it.")
         table, low, high = (read_flash(esp, at, length, None, no_progress=True) for at, length in READS)
         kind = classify(table, low, high)
         if kind == "empty":
             # Three blank places don't make a blank flash: have the chip hash all of it.
-            size = 1 << size_code
-            if esp.flash_md5sum(0, size) != hashlib.md5(b"\xff" * size).hexdigest():
+            if esp.flash_md5sum(0, size) != blank_md5(size):
                 kind = "unknown"
         print(f"On the board: {describe(kind)}", flush=True)
         files = plan(kind, low)
@@ -495,9 +530,9 @@ def usb_restart(port: str) -> None:
 
     Unlike a restart that Tasmota does itself, this one also resets the chip's USB.
     """
-    from esptool.cmds import detect_chip, reset_chip
+    from esptool.cmds import reset_chip
 
-    esp = detect_chip(port)
+    esp = open_chip(port)
     try:
         reset_chip(esp, "hard-reset")
     finally:
