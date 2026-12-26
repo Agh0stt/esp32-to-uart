@@ -310,7 +310,10 @@ input(type="imudp" address="127.0.0.1" port="{port}")
 template(name="t" type="string" string="%TIMESTAMP:::date-rfc3339% %HOSTNAME% %programname%: %msg%\\n")
 if $programname == "console" then action(type="omfile" file="{log}" template="t" fileCreateMode="0644")
 """)
-    subprocess.run([need("rsyslogd"), "-N1", "-f", str(conf)], check=True, capture_output=True)
+    check = subprocess.run([need("rsyslogd"), "-N1", "-f", str(conf)], capture_output=True, text=True, errors="replace")
+    if check.returncode:
+        pytest.fail(f"rsyslogd -N1 doesn't take {conf}: status {check.returncode}\n"
+                    f"--- stdout\n{check.stdout}--- stderr\n{check.stderr}", pytrace=False)
     p = subprocess.Popen([need("rsyslogd"), "-n", "-f", str(conf), "-i", str(tmp_path / "pid")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
     yield port, lambda: log.read_text() if log.exists() else ""
