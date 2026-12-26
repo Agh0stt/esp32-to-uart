@@ -614,6 +614,178 @@ def test_no_usb_restart_when_it_stops_before_the_password(board):
     assert password_sent() == [] and board == []
 
 
+# --- the flash, with a made-up chip ------------------------------------------------
+class FakeChip:
+    CHIP_NAME = "ESP32-C3"
+
+    def __init__(self, content=b""):
+        self.flash = bytearray(content.ljust(4 * 1024 * 1024, b"\xff"))
+        self.writes, self.erased, self.resets = [], 0, 0
+        self.cut_at = None  # (image address, bytes): Ctrl-C when that much of that image is written
+        self._port = self
+
+    def close(self):
+        pass
+
+    def read_mac(self):
+        return bytes(int(part, 16) for part in MAC_A.split(":"))
+
+    def flash_md5sum(self, at, size):
+        import hashlib
+        return hashlib.md5(self.flash[at:at + size]).hexdigest()
+
+    def write(self, at, data):
+        if self.cut_at and self.cut_at[0] == at:
+            data = data[:self.cut_at[1]]
+        self.flash[at:at + len(data)] = data
+        self.writes.append(at)
+        if self.cut_at and self.cut_at[0] == at:
+            raise KeyboardInterrupt
+
+
+@pytest.fixture
+def chip(monkeypatch):
+    """A chip for flash(), three made-up images, and esptool's functions working on that chip."""
+    import types
+    images = {pb.SAFEBOOT: b"S" * 300 + bytes(range(256)) * 20, pb.APP: b"A" * 300 + bytes(range(256)) * 40}
+    table = b"T" * pb.TABLE_LEN
+    factory = bytearray(b"\xff" * (0xE0000 + len(images[pb.APP])))
+    factory[0:4] = b"boot"
+    factory[pb.TABLE_AT:pb.TABLE_AT + pb.TABLE_LEN] = table
+    for name in (pb.SAFEBOOT, pb.APP):
+        factory[pb.IMAGES[name][0]:pb.IMAGES[name][0] + len(images[name])] = images[name]
+    images[pb.FACTORY] = bytes(factory)
+    old = {pb.SAFEBOOT: b"s" * 5000, pb.APP: b"a" * 9000}
+
+    def head(image):
+        return pb.sha256(image[:pb.HEAD_LEN])
+
+    monkeypatch.setattr(pb, "OUR_TABLE", pb.sha256(table))
+    monkeypatch.setattr(pb, "OURS", {"0.1.1": (head(old[pb.SAFEBOOT]), head(old[pb.APP])),
+                                     "0.1.2": (head(images[pb.SAFEBOOT]), head(images[pb.APP]))})
+    monkeypatch.setattr(pb, "AS_SOLD", set())
+    monkeypatch.setattr(pb, "RELEASE", "0.1.2")
+    the_chip = FakeChip(images[pb.FACTORY])
+    the_chip.images, the_chip.old = images, old
+
+    def erase_flash(esp):
+        esp.erased += 1
+        esp.flash[:] = b"\xff" * len(esp.flash)
+
+    def write_flash(esp, parts):
+        for at, data in parts:
+            esp.write(at, data)
+
+    def reset_chip(esp, how):
+        esp.resets += 1
+
+    cmds = types.SimpleNamespace(
+        attach_flash=lambda esp: None, run_stub=lambda esp: esp, erase_flash=erase_flash, write_flash=write_flash,
+        reset_chip=reset_chip, read_flash=lambda esp, at, length, out, no_progress: bytes(esp.flash[at:at + length]))
+    monkeypatch.setitem(sys.modules, "esptool", types.SimpleNamespace(cmds=cmds))
+    monkeypatch.setitem(sys.modules, "esptool.cmds", cmds)
+    monkeypatch.setattr(pb, "open_chip", lambda port: the_chip)
+    monkeypatch.setattr(pb, "flash_size", lambda esp: len(esp.flash))
+    return the_chip
+
+
+def put(chip, name, data):
+    chip.flash[pb.IMAGES[name][0]:pb.IMAGES[name][0] + len(data)] = data
+
+
+def test_a_whole_board_is_hashed_and_not_written(chip, capsys):
+    before = bytes(chip.flash)
+    assert pb.flash("/dev/a", MAC_A, chip.images, False) == ("0.1.2", [])
+    assert chip.writes == [] and chip.erased == 0 and bytes(chip.flash) == before and chip.resets == 1
+    assert "MD5 of each of the two images: right" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("cut", [pb.SAFEBOOT, pb.APP])
+def test_an_image_cut_short_by_an_earlier_run_is_written_again(chip, capsys, cut):
+    # its first 288 bytes, and so its fingerprint, are there: the rest is not
+    at, size = pb.IMAGES[cut][0], len(chip.images[cut])
+    chip.flash[at + 4096:at + size] = b"\xff" * (size - 4096)
+    assert pb.classify(*(bytes(chip.flash[a:a + n]) for a, n in pb.READS)) == "0.1.2"
+    assert pb.flash("/dev/a", MAC_A, chip.images, False) == ("0.1.2", [cut])
+    assert chip.writes == [at] and chip.erased == 0   # only that one, and never the factory image
+    assert bytes(chip.flash[:len(chip.images[pb.FACTORY])]) == chip.images[pb.FACTORY]
+    assert "wrong for " + cut in capsys.readouterr().out
+
+
+def test_one_wrong_byte_at_the_end_of_an_image_is_found(chip):
+    at = pb.IMAGES[pb.APP][0] + len(chip.images[pb.APP]) - 1
+    chip.flash[at] ^= 1
+    assert pb.flash("/dev/a", MAC_A, chip.images, False) == ("0.1.2", [pb.APP])
+    assert pb.not_whole(chip, chip.images) == []
+
+
+def test_a_dry_run_says_which_image_is_not_whole_and_writes_nothing(chip):
+    put(chip, pb.APP, chip.images[pb.APP][:1000] + b"\xff" * 1000)
+    before = bytes(chip.flash)
+    assert pb.flash("/dev/a", MAC_A, chip.images, True) == ("0.1.2", [pb.APP])
+    assert chip.writes == [] and bytes(chip.flash) == before
+
+
+def test_an_older_release_gets_both_images_and_keeps_the_rest(chip):
+    for name in (pb.SAFEBOOT, pb.APP):
+        put(chip, name, chip.old[name].ljust(len(chip.images[name]), b"\xff"))
+    chip.flash[0x9000:0x9004] = b"sett"   # where the settings are
+    assert pb.flash("/dev/a", MAC_A, chip.images, False) == ("0.1.1", [pb.SAFEBOOT, pb.APP])
+    assert chip.erased == 0 and bytes(chip.flash[0x9000:0x9004]) == b"sett"
+    assert pb.not_whole(chip, chip.images) == []
+
+
+def test_ctrl_c_during_a_write_is_not_a_clean_finish_and_the_next_run_repairs_it(chip):
+    for name in (pb.SAFEBOOT, pb.APP):
+        put(chip, name, chip.old[name].ljust(len(chip.images[name]), b"\xff"))
+    chip.cut_at = (pb.IMAGES[pb.APP][0], 4096)
+    with pytest.raises(pb.Stop, match="Interrupted while the firmware was being written.*NOT finished"):
+        pb.flash("/dev/a", MAC_A, chip.images, False)
+    assert chip.resets == 1
+    chip.cut_at = None
+    # the recovery image went in whole, the firmware has its first 4096 bytes only
+    assert pb.flash("/dev/a", MAC_A, chip.images, False) == ("0.1.2", [pb.APP])
+    assert pb.not_whole(chip, chip.images) == []
+
+
+def run_main(monkeypatch, tmp_path, prepare, boards=None):
+    site = site_file(tmp_path, "ssid = example-net\nloghost = 192.0.2.10\n")
+    monkeypatch.setattr(sys, "argv", ["prepare_boards.py", str(site)])
+    monkeypatch.setattr(pb, "load_images", lambda folder: {})
+    monkeypatch.setattr(pb, "connected", lambda: {MAC_A: "/dev/a"} if boards is None else boards)
+    monkeypatch.setattr(pb, "let_run", lambda port: 0)
+    monkeypatch.setattr(pb, "prepare", prepare)
+    return pb.main()
+
+
+def test_main_ends_with_an_error_when_a_write_is_interrupted(monkeypatch, tmp_path, capsys):
+    def prepare(*args):
+        raise pb.Stop(pb.INTERRUPTED_WRITE)
+
+    assert run_main(monkeypatch, tmp_path, prepare) == 2
+    printed = capsys.readouterr()
+    assert "STOPPED: Interrupted while the firmware was being written" in printed.err
+    assert "Finished" not in printed.out
+
+
+def test_main_ends_with_an_error_on_ctrl_c_in_the_middle_of_a_board(monkeypatch, tmp_path, capsys):
+    def prepare(*args):
+        raise KeyboardInterrupt
+
+    assert run_main(monkeypatch, tmp_path, prepare) == 2
+    printed = capsys.readouterr()
+    assert "may not be finished" in printed.err and "Finished" not in printed.out
+
+
+def test_main_finishes_cleanly_on_ctrl_c_while_waiting_for_a_board(monkeypatch, tmp_path, capsys):
+    def sleep(seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pb.time, "sleep", sleep)
+    assert run_main(monkeypatch, tmp_path, lambda *args: None, boards={}) == 0
+    assert "Finished." in capsys.readouterr().out
+
+
 def test_the_list_of_boards_must_be_ignored_by_git(tmp_path):
     pb.check_ignored(tmp_path / "site.boards.tsv")               # outside the repository
     pb.check_ignored(pb.REPO / "config" / "site.boards.tsv")     # config/* is ignored

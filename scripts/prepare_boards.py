@@ -86,6 +86,9 @@ WITHHELD = "(a line that could have the password in it was left out)"
 # the last line Tasmota's setup() logs: "Project uart - <device name> Version 16.1.0(uart)-..."
 BANNER = re.compile(r"\bProject \S+ - .* Version ")
 RESTARTED = "(the board restarted)"  # the chip's own first line, which no setting can turn off
+INTERRUPTED_WRITE = ("Interrupted while the firmware was being written. This board is NOT finished and may not "
+                     "start: do it again, with --mac if it is in the site's list already. If the script then "
+                     "doesn't recognise what is on it, write the factory image by hand, as firmware/README.md says.")
 # every place Tasmota can send its log to, other than USB
 LOGS = ("SysLog", "WebLog", "MqttLog", "FileLog")
 
@@ -231,7 +234,11 @@ def classify(table: bytes, low: bytes, high: bytes) -> str:
 
 
 def plan(kind: str, low: bytes) -> list[str]:
-    """The image files to write, in order. [] when the board is up to date."""
+    """The image files to write, in order. [] when the fingerprints say the board is up to date.
+
+    The fingerprints are of each image's first 288 bytes only, so [] is not yet
+    "nothing to write": flash() then has the chip hash all of both images.
+    """
     if kind in ("empty", "as-sold"):
         return [FACTORY]
     if kind == RELEASE and sha256(low) == OURS[RELEASE][0]:
@@ -279,6 +286,18 @@ def blank_md5(size: int) -> str:
     return md5.hexdigest()
 
 
+def not_whole(esp, images: dict[str, bytes]) -> list[str]:
+    """Of the two images that keep the settings, those that the flash doesn't hold from end to end.
+
+    The chip hashes (MD5) as many bytes as the image has, from where it goes. A
+    write that was cut short leaves the image's first bytes, and so its
+    fingerprint, with something else after them. Never the factory image: that
+    one is only for a board without our partition table.
+    """
+    return [name for name in (SAFEBOOT, APP)
+            if esp.flash_md5sum(IMAGES[name][0], len(images[name])).lower() != hashlib.md5(images[name]).hexdigest()]
+
+
 def load_images(folder: pathlib.Path | None) -> dict[str, bytes]:
     """The three image files, checked against the SHA-256 this script was written for."""
     if folder is None:
@@ -324,13 +343,21 @@ def flash(port: str, mac: str, images: dict[str, bytes], dry_run: bool) -> tuple
                 kind = "unknown"
         print(f"On the board: {describe(kind)}", flush=True)
         files = plan(kind, low)
+        if kind == RELEASE and not files:
+            files = not_whole(esp, images)
+            print("The chip's MD5 of each of the two images: "
+                  + ("right" if not files else "wrong for " + ", ".join(files)
+                     + ", as after a write that was cut short"), flush=True)
         if files and not dry_run:
-            if files == [FACTORY]:
-                erase_flash(esp)
-            # write_flash has the chip hash (MD5) what it wrote, and raises if that differs
-            write_flash(esp, [(IMAGES[name][0], images[name]) for name in files])
+            try:
+                if files == [FACTORY]:
+                    erase_flash(esp)
+                # write_flash has the chip hash (MD5) what it wrote, and raises if that differs
+                write_flash(esp, [(IMAGES[name][0], images[name]) for name in files])
+            except KeyboardInterrupt:
+                raise Stop(INTERRUPTED_WRITE) from None
             table, low, high = (read_flash(esp, at, length, None, no_progress=True) for at, length in READS)
-            if classify(table, low, high) != RELEASE:
+            if classify(table, low, high) != RELEASE or not_whole(esp, images):
                 raise Stop(f"After writing, the flash doesn't read back as release {RELEASE}.")
         return kind, files
     finally:
@@ -843,8 +870,9 @@ def main() -> int:
         listing = args.site.with_suffix(".boards.tsv")
         check_ignored(listing)
         images = load_images(args.firmware)
-        waiting = False
+        waiting, busy = False, False
         while True:
+            busy = False
             boards = connected()
             mac = choose(boards, done_macs(listing), args.mac)
             if mac is None:
@@ -853,7 +881,7 @@ def main() -> int:
                     waiting = True
                 time.sleep(1)
                 continue
-            waiting = False
+            waiting, busy = False, True
             let_run(boards[mac])
             prepare(mac, boards[mac], site, images, args, listing)
             if args.once or args.mac or args.dry_run:
@@ -863,6 +891,10 @@ def main() -> int:
         print(f"\nSTOPPED: {stop}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
+        if busy:  # in the middle of a board: not a clean finish
+            print("\nSTOPPED: interrupted while a board was being prepared. That board may not be finished: "
+                  "do it again, with --mac if it is in the site's list already.", file=sys.stderr)
+            return 2
         print("\nFinished.")
         return 0
     except (OSError, subprocess.CalledProcessError) as error:
