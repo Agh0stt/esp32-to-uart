@@ -120,6 +120,7 @@ def test_classify_by_fingerprint(monkeypatch):
     monkeypatch.setattr(pb, "OURS", {"0.1.0": (pb.sha256(old_boot), pb.sha256(old_app)),
                                      "0.1.1": (pb.sha256(new_boot), pb.sha256(new_app))})
     monkeypatch.setattr(pb, "AS_SOLD", {(pb.sha256(b"their table"), pb.sha256(sketch))})
+    monkeypatch.setattr(pb, "RELEASE", "0.1.1")
     assert pb.classify(table, old_boot, old_app) == "0.1.0"
     assert pb.classify(table, new_boot, new_app) == "0.1.1"
     # the firmware was updated over Wi-Fi, which leaves the older recovery image
@@ -139,6 +140,7 @@ def test_classify_by_fingerprint(monkeypatch):
 
 def test_release_written_is_one_it_recognises():
     assert pb.RELEASE in pb.OURS
+    assert len(set(pb.OURS.values())) == len(pb.OURS)  # no two releases with the same fingerprints
     assert {pb.IMAGES[pb.FACTORY][0], pb.IMAGES[pb.SAFEBOOT][0], pb.IMAGES[pb.APP][0]} == {0, 0x10000, 0xE0000}
 
 

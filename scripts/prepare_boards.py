@@ -48,13 +48,13 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 # --- the firmware this writes ------------------------------------------------
 # The images are on the branch firmware-<RELEASE> of this repository.
-RELEASE = "0.1.1"
+RELEASE = "0.1.2"
 FACTORY, SAFEBOOT, APP = "tasmota32c3-uart.factory.bin", "tasmota32c3-safeboot.bin", "tasmota32c3-uart.bin"
 # file: (where it goes in the flash, SHA-256 of the file)
 IMAGES = {
-    FACTORY: (0x0, "9de96ba2188c97347ad6e78147b71bc4589f548df0b662fa5428ef16aa1d8d48"),
-    SAFEBOOT: (0x10000, "a8ed502e7c0b67f05649eb5815cd0d6eb44e58ba368f42bb9eeb55bf83682b30"),
-    APP: (0xE0000, "bbcfedfb89735d20c5d9cc72652c8ca03b606aaf5bcda5929aa47a6ccdeab288"),
+    FACTORY: (0x0, "7e857aa8d8e43f2ec5d11e5ff6aac29bac11b34b2d2cb9b0dc36afec96ecd444"),
+    SAFEBOOT: (0x10000, "51719a1a9dc2e833182967d86c7afd96818a1742485543b96bc055d7c40c8f0b"),
+    APP: (0xE0000, "267a735caa718cbf3a31114c6fc52d3e7c07a18c8793cb7a7e6142c2db0efbcc"),
 }
 
 # --- how a flash is recognised -----------------------------------------------
@@ -70,6 +70,8 @@ OURS = {
               "0d3d51fb0ea14f97328ef0f942ddb5882761debe2a9ab7e99dda9f3dc3980b37"),
     "0.1.1": ("f225ab3640b5d01aa1cf24beaa2b62796ffa5eb1df12c97f6c982328782b74ea",
               "c0dd9f8a0d0cad9a59abdcf3d651857c10a676c35b5a8e30d4fedc7e5118b3aa"),
+    "0.1.2": ("22f4ac5a6e81690559b48f9e40d2e4aef1a5e7f11b5615ce8db54fb86063f2fe",
+              "b25e0e1610e397bcec4126c29e57661e2a59903b57bf790a5002a83f07685629"),
 }
 # What a SuperMini comes with: (partition table, application at 0x10000).
 AS_SOLD = {
@@ -633,7 +635,10 @@ def send_password(con: Console) -> None:
     Tasmota writes each command it is given into its log, and that log goes
     wherever SysLog, WebLog, MqttLog and FileLog send it. All are off first, and
     stay off until the restart has emptied the log: turned on sooner, syslog
-    would send the line with the password after all. Every one of the four has
+    would send the line with the password after all, because Tasmota keeps
+    its log from the start in memory whatever the levels are, and sends all
+    of it when SysLog is turned on (seen on one board). The restart is taken
+    from the chip's own ESP-ROM line and nothing else. Every one of the four has
     to answer, with a level or with "no such command", before the password goes.
     """
     levels = {name: con.level(name) for name in LOGS}
