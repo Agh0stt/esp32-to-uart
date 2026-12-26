@@ -551,7 +551,8 @@ void CmndConSerial(void) {
 
 void CmndConFlow(void) {
   uint8_t was = ConSettings.flow;
-  if ('1' == XdrvMailbox.data[0] && !ConFlowPinsFree() && !Con.flow) {
+  // by the payload, so that "ON" and "0x1" are checked like "1"
+  if (XdrvMailbox.data_len && 1 == XdrvMailbox.payload && !ConFlowPinsFree() && !Con.flow) {
     ResponseCmndError();
     return;
   }
