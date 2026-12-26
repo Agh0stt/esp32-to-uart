@@ -22,7 +22,7 @@ The addresses are examples: `192.0.2.10` is the console server as the adapters s
 
    This can be a block of its own beside another `config *`. conserver reads it on
    a hangup signal, no restart needed:
-   `sudo systemctl kill -s HUP --kill-whom=main conserver-server`.
+   `sudo systemctl kill -s HUP --kill-who=main conserver-server`.
    (`systemctl reload` is refused with Ubuntu's own service file, which has no `ExecReload`.)
    [Why this is needed](#why-reinitcheck).
 3. **Dead connections:** have the console server notice them within 90 seconds.
@@ -273,7 +273,8 @@ which is what happens when an adapter is away:
    brought up by hand, or by attaching where `reinitoncc` is set, or by a reload.
 
 `reinitcheck 1` is a check of its own: once a minute, conserver tries every console that is
-down, except those with the `ondemand` option. It is a setting for the whole daemon, there is none per console.
+down, except those with the `ondemand` option. It is one setting for the whole daemon, not
+per console.
 
 Tried with conserver 8.3.0, the first and third row also with 8.2.7, and an adapter that was gone for 80 to 100 seconds:
 
@@ -289,12 +290,12 @@ What else it does:
 * **An adapter that stays away** holds conserver up for a tenth of a second and adds about 350 bytes of logs
   per attempt: half a megabyte a day, between the daemon's log and the console's own. The
   other consoles missed nothing meanwhile.
-* **Every console is included**, not only the adapters. One that was taken down by hand,
+* **Every console without `ondemand` is included**, not only the adapters. One that was taken down by hand,
   with `Ctrl-E c d`, comes back within the minute. To keep a console down, take it out of the
   configuration.
-* **A console that runs a program**, such as `ipmitool`, is no different from before:
-  `autoreinit` already starts it again every minute, up to five times in a row if the program
-  ends at once. Only one with `!autoreinit` is now started again too.
+* **A console that runs a program**, such as `ipmitool`, hardly changes: `autoreinit`
+  already starts it again at once, and if it keeps ending at once, up to five times in a row
+  each minute. One with `!autoreinit` is now started again too.
 
 ## Why the keepalive setting
 
