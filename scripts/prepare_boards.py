@@ -506,10 +506,21 @@ class Console:
         wait_for(self.port, 30)
         self.started = time.monotonic()
 
+    def question(self, command: str) -> None:
+        """Send a command whose answer is wanted, after taking every line that has arrived already.
+
+        An answer that is still waiting from an earlier command, such as the
+        second of two to a question that was sent twice, would otherwise be
+        taken for the answer to this one.
+        """
+        for _ in self.lines(0.05):
+            pass
+        self.send(command)
+
     def ask(self, command: str, key: str, seconds: float = 4.0, attempts: int = 3, optional: bool = False):
         """Send a command that has no secret in it, and return the value Tasmota answers under `key`."""
         for _ in range(attempts):
-            self.send(command)
+            self.question(command)
             for line in self.lines(seconds):
                 value = reply(line, key)
                 if value is not None:
@@ -527,7 +538,7 @@ class Console:
         """
         command = f"{name} {new}".strip()
         for _ in range(2):
-            self.send(command)
+            self.question(command)
             for line in self.lines(2):
                 value = reply(line, name)
                 if isinstance(value, dict):  # {"2": {"Active": "2"}}

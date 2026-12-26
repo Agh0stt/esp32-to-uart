@@ -548,6 +548,15 @@ def test_a_deaf_board_is_restarted_through_usb(board):
     assert board == [3] and have["ssid"] == "old-net"
 
 
+def test_an_old_answer_still_waiting_is_not_taken_for_the_next_one(board):
+    con = FakeBoard("/dev/a", lambda line: None)
+    # WebLog was asked twice, and both answers came after the first was taken
+    con.queue += ['RSL: RESULT = {"WebLog":2}', 'RSL: RESULT = {"WebLog":2}']
+    assert con.level("WebLog", "0") == "0"
+    con.queue += ['RSL: RESULT = {"LogHost":"old.example"}']
+    assert con.ask("LogHost 192.0.2.10", "LogHost") == "192.0.2.10"
+
+
 def test_the_list_of_boards_must_be_ignored_by_git(tmp_path):
     pb.check_ignored(tmp_path / "site.boards.tsv")               # outside the repository
     pb.check_ignored(pb.REPO / "config" / "site.boards.tsv")     # config/* is ignored
